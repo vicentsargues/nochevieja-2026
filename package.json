@@ -1,0 +1,12 @@
+{
+  "name": "nochevieja-2026",
+  "version": "4.2.0",
+  "description": "Web interactiva Nochevieja 2026 -> 2027: Planning, Cócteles, Tragos, Duelo SingStar, Karaoke, Música Party en tiempo real y Fotos con Google Drive.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

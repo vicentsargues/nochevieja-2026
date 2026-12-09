@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: nochevieja-2026
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: DRIVE_FOLDER_URL
+        value: https://drive.google.com/drive/folders/1Ai3rBVMgl2M7oKG50gfbzPRKqSjr9RIb
+      - key: DRIVE_WEBHOOK_URL
+        sync: false

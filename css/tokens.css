@@ -1,0 +1,96 @@
+/* =========================================================
+   NOCHEVIEJA 2026 → 2027 • DESIGN TOKENS & ANIMATIONS
+   Gala Clandestina & Caos Festivo
+   ========================================================= */
+
+:root {
+  /* Core Surfaces */
+  --bg-deep: #07060e;
+  --bg-base: #0d0b1a;
+  --bg-elevated: #16132b;
+  --bg-card: rgba(23, 20, 44, 0.72);
+  --bg-card-hover: rgba(31, 27, 58, 0.88);
+  --bg-glass: rgba(15, 13, 30, 0.76);
+
+  /* Festive Palette */
+  --gold-100: #fff4d6;
+  --gold-300: #ffe094;
+  --gold-400: #f6c453;
+  --gold-500: #e5a933;
+  --gold-600: #b87d1a;
+
+  --magenta-400: #ff4d94;
+  --magenta-500: #e62e7b;
+  --cyan-400: #2ee6d6;
+  --violet-400: #9b7bff;
+  --emerald-400: #34d399;
+  --coral-400: #ff6b6b;
+
+  /* Text */
+  --text-primary: #fbf8f1;
+  --text-secondary: #c4bed8;
+  --text-muted: #8a83a6;
+
+  /* Borders */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-gold: rgba(246, 196, 83, 0.32);
+  --border-gold-strong: rgba(246, 196, 83, 0.65);
+
+  /* Shadows & Glows */
+  --shadow-card: 0 14px 40px rgba(0, 0, 0, 0.45);
+  --glow-gold: 0 0 28px rgba(246, 196, 83, 0.28);
+  --glow-magenta: 0 0 28px rgba(255, 77, 148, 0.25);
+  --glow-cyan: 0 0 24px rgba(46, 230, 214, 0.24);
+
+  /* Typography */
+  --font-display: 'Syne', 'Playfair Display', Georgia, serif;
+  --font-editorial: 'Playfair Display', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Radii */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes shimmerGold {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes pulseRing {
+  0% { transform: scale(0.95); opacity: 0.75; }
+  70% { transform: scale(1.12); opacity: 0; }
+  100% { transform: scale(1.12); opacity: 0; }
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-6deg); }
+  40% { transform: rotate(6deg); }
+  60% { transform: rotate(-4deg); }
+  80% { transform: rotate(4deg); }
+}

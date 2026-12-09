@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NOCHEVIEJA 2026 → 2027 • Operación Paella, Cócteles &amp; Caos</title>
+  <meta name="description" content="Invitación oficial VIP y centro de operaciones para nuestra Nochevieja 2026: Paella de Koki, puntos, tragos traicioneros, juegos de mesa, concurso de cócteles, karaoke y 12 campanadas." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Playfair+Display:ital,wght@0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- STICKY NAVIGATION -->
+    <header class="top-nav">
+      <div class="container nav-inner">
+        <a href="#inicio" class="brand-logo">
+          <div class="brand-mark">🥂</div>
+          <div class="brand-text">
+            <span class="brand-title gold-text">NYE 2026→27</span>
+            <span class="brand-sub">Gala Clandestina • v4.0</span>
+          </div>
+        </a>
+
+        <nav class="nav-links" aria-label="Secciones principales">
+          <a href="#cronograma" class="nav-link">🗓️ Planning</a>
+          <a href="#invitados" class="nav-link">👑 Los 10</a>
+          <a href="#tragos" class="nav-link">🍻 Tragos</a>
+          <a href="#cocteles" class="nav-link">🍸 Cócteles</a>
+          <a href="#actividades" class="nav-link">⚔️ Karaoke</a>
+          <a href="#musica" class="nav-link">🎵 Música</a>
+          <a href="#fotos" class="nav-link">📸 Fotos</a>
+          <!-- <a href="#extras" class="nav-link">🎡 Caos</a> -->
+        </nav>
+
+        <div class="nav-actions">
+          <button class="user-pill-btn" id="btn-switch-user" title="Cambiar de usuario activo">
+            <span id="nav-user-emoji">👤</span>
+            <span id="nav-user-name">Elegir usuario</span>
+            <span class="user-pill-pts" id="nav-user-pts">0 pts</span>
+            <span class="pending-dot-badge" id="nav-pending-badge" style="display:none;">🍻 0</span>
+          </button>
+          <button class="btn btn-glass btn-sm" id="btn-open-campanadas" title="Ensayo oficial de las 12 Campanadas">
+            🍇 Uvas
+          </button>
+          <button class="btn btn-glass btn-sm btn-reset-zero-nav" id="btn-quick-reset-blank" title="Reiniciar toda la web a cero (dejar en blanco para empezar la fiesta)">
+            🧹 <span class="hide-xs">A cero</span>
+          </button>
+          <button class="btn btn-gold btn-icon" id="btn-launch-fireworks" title="¡Lanzar fuegos artificiales!" aria-label="Lanzar fuegos artificiales">
+            🎆
+          </button>
+          <button class="btn btn-glass btn-icon" id="btn-open-settings" title="Guardar / Exportar / Reiniciar datos" aria-label="Ajustes y datos">
+            ⚙️
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- =====================================================
+           HERO: INVITACIÓN OFICIAL VIP
+           ===================================================== -->
+      <section id="inicio" class="hero-section">
+        <div class="container">
+          <div class="hero-invite-card">
+            <div class="hero-grid">
+              <div>
+                <div class="hero-eyebrow">
+                  <span class="dot"></span>
+                  Invitación VIP Exclusiva • 31 Dic 2026 → 01 Ene 2027
+                </div>
+
+                <h1 class="hero-title">
+                  Nochevieja <span class="gold-text">2026 → 2027</span><br />
+                  Paella, Cócteles &amp; Caos
+                </h1>
+
+                <p class="hero-subtitle">
+                  Quedas oficialmente convocado/a desde la hora de comer para la <strong>Paella Legendaria de Koki</strong> (en modo desatado),
+                  juegos de mesa con reparto de puntos, <strong>envío de tragos traicioneros</strong>, concurso de cócteles,
+                  karaoke con ruleta y unas campanadas históricas.
+                  <span style="display:block; margin-top:6px; font-size:0.84rem; color:var(--gold-300);">
+                    ✨ Web diseñada por <b>Vicen Sargues</b> (el puto amo, todo lo hace de puta madre).
+                  </span>
+                </p>
+
+                <div class="hero-cta-row">
+                  <a href="#cronograma" class="btn btn-gold">🗓️ Ver el Planning</a>
+                  <a href="#tragos" class="btn btn-magenta">🍻 Enviar Tragos</a>
+                  <button class="btn btn-glass" id="btn-quick-vip">🎫 Mi Pase VIP</button>
+                </div>
+
+                <div class="hero-stats-strip" id="hero-stats-strip"></div>
+              </div>
+
+              <!-- Live Countdown + Funny House Rules -->
+              <aside class="countdown-panel">
+                <div class="countdown-toggle" role="tablist">
+                  <button class="countdown-toggle-btn active" data-target="paella" type="button">🥘 Paella (14:00)</button>
+                  <button class="countdown-toggle-btn" data-target="campanadas" type="button">🍇 Campanadas (00:00)</button>
+                </div>
+
+                <div class="countdown-label" id="countdown-label">
+                  Cuenta atrás para el primer plato de paella de Koki
+                </div>
+
+                <div class="countdown-grid">
+                  <div class="countdown-box">
+                    <span class="countdown-num" id="cd-days">00</span>
+                    <span class="countdown-unit">Días</span>
+                  </div>
+                  <div class="countdown-box">
+                    <span class="countdown-num" id="cd-hours">00</span>
+                    <span class="countdown-unit">Horas</span>
+                  </div>
+                  <div class="countdown-box">
+                    <span class="countdown-num" id="cd-mins">00</span>
+                    <span class="countdown-unit">Min</span>
+                  </div>
+                  <div class="countdown-box">
+                    <span class="countdown-num" id="cd-secs">00</span>
+                    <span class="countdown-unit">Seg</span>
+                  </div>
+                </div>
+
+                <div class="house-rules-box">
+                  <div class="house-rules-title">
+                    <span>📜 Normas Sagradas de la Gala</span>
+                    <span class="badge badge-gold">v3.0</span>
+                  </div>
+                  <ul class="house-rules-list">
+                    <li>🏆 <span><b>Vicen Sargues</b> es objetivamente el puto amo (norma 100% imparcial).</span></li>
+                    <li>👑 <span>Aquí se opina libremente, pero al final se hace lo que mande <b>Lucía</b>.</span></li>
+                    <li>🔥 <span>Cuidado con <b>Koki</b>: su novia le ha dado la noche libre y está desatado.</span></li>
+                    <li>🗣️ <span><b>Cristian</b> tiene un límite de 3 chapas por hora (no lo va a cumplir).</span></li>
+                    <li>🃏 <span><b>Rodrigo</b> tiene prohibido apostar sobres de cartitas en los juegos.</span></li>
+                  </ul>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           SECTION 1: CRONOGRAMA INTERACTIVO + GANADORES Y PUNTOS
+           ===================================================== -->
+      <section id="cronograma" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Hoja de Ruta Oficial • Reparto de Puntos</span>
+              <h2 class="section-title">🗓️ El Cronograma de Nochevieja</h2>
+              <p class="section-desc">
+                Al completar cada actividad puedes elegir al <strong>🥇 Ganador (+50 pts)</strong> y al <strong>🥈 Subcampeón (+25 pts)</strong> para repartir puntos y luego gastarlos enviando tragos a tus amigos.
+              </p>
+            </div>
+            <button class="btn btn-gold btn-sm" id="btn-add-plan">+ Añadir Plan al Planning</button>
+          </div>
+
+          <div class="progress-banner">
+            <div class="progress-track-wrap">
+              <div class="progress-meta">
+                <span>Progreso de la Operación Nochevieja</span>
+                <strong id="timeline-progress-text">0 de 10 fases completadas</strong>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill" id="timeline-progress-fill" style="width: 0%;"></div>
+              </div>
+            </div>
+            <div id="timeline-current-badge">
+              <span class="badge badge-gold">⏳ Preparando motores</span>
+            </div>
+          </div>
+
+          <div class="filter-pills" id="timeline-filters">
+            <button class="filter-pill active" data-filter="all">✨ Todos</button>
+            <button class="filter-pill" data-filter="comida">🥘 Comida &amp; Picoteo</button>
+            <button class="filter-pill" data-filter="juegos">🎲 Juegos &amp; Retos</button>
+            <button class="filter-pill" data-filter="karaoke">🎤 Karaoke</button>
+            <button class="filter-pill" data-filter="cocteles">🍸 Cócteles &amp; Gala</button>
+            <button class="filter-pill" data-filter="climax">🥂 Campanadas</button>
+          </div>
+
+          <div class="timeline-list" id="timeline-list"></div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           SECTION 2: EL ESCUADRÓN VIP (LOS 10 INVITADOS)
+           ===================================================== -->
+      <section id="invitados" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Cartel Oficial • Aforo Limitado</span>
+              <h2 class="section-title">👑 El Escuadrón VIP (Los 10)</h2>
+              <p class="section-desc">
+                Fichas 100% rigurosas de cada asistente (especialmente la de Vicen), sus puntos acumulados, tragos pendientes, pase VIP dorado y guiños secretos.
+              </p>
+            </div>
+            <div class="badge badge-emerald" id="rsvp-summary-badge">✅ 10 / 10 Confirmados</div>
+          </div>
+
+          <div class="squad-grid" id="squad-grid"></div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           SECTION 2.5: TIENDA DE TRAGOS & PUNTOS
+           ===================================================== -->
+      <section id="tragos" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Economía del Caos • Gana Puntos, Manda Tragos</span>
+              <h2 class="section-title">🍻 Barra de Tragos &amp; Tienda de Puntos</h2>
+              <p class="section-desc">
+                Gana puntos completando planes y ganando partidas, y gástalos en mandar tragos obligatorios a quien quieras. Cuando esa persona entre con su usuario le saltará un aviso inmediato.
+              </p>
+            </div>
+            <button class="btn btn-magenta btn-sm" id="btn-check-my-drinks">🚨 Ver mis tragos pendientes</button>
+          </div>
+
+          <div class="drinks-layout">
+            <!-- Left: Send Drink Shop -->
+            <div class="panel-card">
+              <div class="panel-title">
+                <span>🎯 Enviar un Trago a un Amigo</span>
+                <span class="badge badge-gold" id="shop-balance-badge">Tu saldo: 0 pts</span>
+              </div>
+
+              <div class="shop-grid" id="drink-shop-grid"></div>
+
+              <form id="form-send-drink" class="form-grid">
+                <div class="field">
+                  <label for="drink-target-select">¿A quién le toca beber?</label>
+                  <select class="select" id="drink-target-select"></select>
+                </div>
+                <div class="field">
+                  <label for="drink-message-input">Mensaje picante / Dedicatoria (opcional)</label>
+                  <input class="input" id="drink-message-input" type="text" placeholder="Ej: ¡Por gastarte el sueldo en cartitas, Rodrigo!" />
+                </div>
+                <button class="btn btn-magenta" type="submit" id="btn-submit-drink">🍻 ¡Enviar Trago Ahora!</button>
+              </form>
+            </div>
+
+            <!-- Right: Global Pending Drinks Board + Points Ranking -->
+            <div style="display:flex; flex-direction:column; gap:18px;">
+              <div class="panel-card">
+                <div class="panel-title">
+                  <span>🚨 Pizarra de Tragos Pendientes</span>
+                  <span class="badge badge-magenta" id="global-pending-count">0 pendientes</span>
+                </div>
+                <div class="pending-drinks-list" id="global-pending-drinks"></div>
+              </div>
+
+              <div class="panel-card">
+                <div class="panel-title">
+                  <span>⭐ Ranking de Puntos</span>
+                </div>
+                <div class="scoreboard-list" id="points-ranking-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           SECTION 3: CONCURSO DE CÓCTELES & GALA DE PREMIOS
+           ===================================================== -->
+      <section id="cocteles" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">MasterChef Barra Libre</span>
+              <h2 class="section-title">🍸 Concurso de Cócteles &amp; Gala de Premios</h2>
+              <p class="section-desc">
+                Cada invitado prepara su cóctel de autor y todos votamos Sabor, Estética, Originalidad y Nivel de Peligro. El podio y los premios absurdos se calculan en tiempo real.
+              </p>
+            </div>
+            <button class="btn btn-magenta btn-sm" id="btn-reveal-gala">🏆 ¡Modo Gala &amp; Confeti!</button>
+          </div>
+
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn active" data-cocktail-tab="carta">🍹 Carta &amp; Votaciones</button>
+            <button class="tab-btn" data-cocktail-tab="gala">🏆 Gala "Los Óscar del Cóctel"</button>
+          </div>
+
+          <div id="cocktail-tab-carta">
+            <div class="cocktails-grid" id="cocktails-grid"></div>
+          </div>
+
+          <div id="cocktail-tab-gala" style="display: none;">
+            <div class="gala-stage" id="gala-stage"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           SECTION 4: DUELO SINGSTAR & KARAOKE
+           ===================================================== -->
+      <section id="actividades" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Escenario Principal • Afinación &amp; Puntos</span>
+              <h2 class="section-title">⚔️ Duelo SingStar &amp; 🎤 Karaoke</h2>
+              <p class="section-desc">
+                Bátete en <strong>Duelos Musicales estilo SingStar</strong> (con barras de afinación en tiempo real y móviles como micrófonos inalámbricos) o canta cualquier temazo en <strong>Karaoke Libre YouTube</strong>.
+              </p>
+            </div>
+            <button class="btn btn-magenta btn-sm" id="btn-open-karaoke-roulette">🎰 Ruleta del Karaoke</button>
+          </div>
+
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn active" data-activity-tab="duelo">⚔️ Duelo SingStar</button>
+            <button class="tab-btn" data-activity-tab="karaoke">🎤 Karaoke Libre</button>
+            <!-- <button class="tab-btn" data-activity-tab="juegos">🎲 Juegos de Mesa</button> -->
+          </div>
+
+          <!-- TAB 1: DUELO MUSICAL ESTILO SINGSTAR (AllKaraoke Local) -->
+          <div id="activity-tab-duelo" class="karaoke-tab-wrapper">
+            <div class="karaoke-server-bar singstar-bar">
+              <div class="karaoke-server-info">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong style="font-family:var(--font-display); font-size:1rem;">⚔️ Modo SingStar (AllKaraoke Comunidad)</strong>
+                  <span class="badge badge-muted" id="singstar-server-status">⏳ Comprobando...</span>
+                  <span class="badge badge-gold" id="singstar-catalog-badge">8.300+ temas</span>
+                </div>
+                <span style="font-size:0.8rem; color:var(--text-secondary);" id="singstar-server-hint">
+                  Detección de afinación estilo <strong>SingStar</strong> en el navegador, modo duelo 1v1 y <strong>móviles como micrófonos inalámbricos</strong>.
+                </span>
+              </div>
+              <div class="karaoke-server-actions">
+                <a class="btn btn-magenta btn-xs" id="btn-open-singstar-game" href="http://localhost:3000/game" target="_blank" rel="noopener">⚔️ Abrir SingStar</a>
+                <a class="btn btn-cyan btn-xs" id="btn-open-singstar-mic" href="http://localhost:3000/remote-mic" target="_blank" rel="noopener">📱 Móvil como Micro</a>
+                <a class="btn btn-glass btn-xs" id="btn-open-singstar-setup" href="http://localhost:3000/quick-setup" target="_blank" rel="noopener">⚙️ Micros</a>
+                <button type="button" class="btn btn-glass btn-xs" id="btn-ping-singstar" title="Comprobar servidor AllKaraoke local">🔄</button>
+              </div>
+            </div>
+
+            <div class="hub-split">
+              <!-- Left: 8,374 SingStar Song Browser -->
+              <div class="panel-card">
+                <div class="panel-title">
+                  <span>🎼 Catálogo SingStar (Con Notas y Puntuación)</span>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                    <button class="filter-pill active" data-singstar-lang="Spanish">🇪🇸 Español</button>
+                    <button class="filter-pill" data-singstar-lang="all">🌍 Todos</button>
+                    <button class="filter-pill" data-singstar-duet="toggle" id="btn-singstar-duet-filter">👯 Dúos</button>
+                  </div>
+                </div>
+
+                <div class="karaoke-search-box">
+                  <div class="karaoke-search-row">
+                    <input class="input" id="singstar-search-input" type="search" placeholder="🔍 Busca en las 8.374 canciones SingStar (ej. Estopa, Rosalía, Queen, ABBA, Mecano...)" autocomplete="off" />
+                    <span class="badge badge-cyan" id="singstar-match-count">0 temas</span>
+                  </div>
+                  <div class="karaoke-search-hint">
+                    Pulsa <strong>⚔️ Cantar</strong> para abrirla directa en SingStar con barras de afinación, o <strong>🎯 Duelo</strong> para cargarla en el enfrentamiento 1 vs 1.
+                  </div>
+                </div>
+
+                <div class="singstar-songs-list" id="singstar-songs-list">
+                  <div class="empty-state-box">⏳ Cargando catálogo comunitario de SingStar...</div>
+                </div>
+
+                <div class="ai-singstar-tip">
+                  <span>🤖</span>
+                  <div>
+                    <strong>¿No está una canción en las 8.374 de SingStar?</strong> Puedes cantarla al instante en la pestaña <b>🎤 Karaoke Libre (YouTube)</b> o convertir cualquier vídeo de YouTube a formato SingStar automáticamente con la IA open-source <code>UltraSinger</code> (Whisper + Demucs).
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: 1v1 Duel Arena + Scoreboard -->
+              <div style="display:flex; flex-direction:column; gap:18px;">
+                <div class="panel-card duel-arena-card">
+                  <div class="panel-title">
+                    <span>⚔️ Arena de Duelo 1 vs 1</span>
+                    <button type="button" class="btn btn-magenta btn-xs" id="btn-random-duel">🎲 Sortear Duelo</button>
+                  </div>
+
+                  <div class="duel-fighters-grid">
+                    <div class="field">
+                      <label for="duel-p1">🔵 Jugador 1</label>
+                      <select class="select" id="duel-p1"></select>
+                    </div>
+                    <div class="duel-vs-badge">VS</div>
+                    <div class="field">
+                      <label for="duel-p2">🔴 Jugador 2</label>
+                      <select class="select" id="duel-p2"></select>
+                    </div>
+                  </div>
+
+                  <div class="duel-song-stage" id="duel-song-stage">
+                    <div style="font-size:0.74rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--gold-300); font-weight:800;">
+                      🎶 Canción del Duelo
+                    </div>
+                    <div id="duel-song-title" style="font-family:var(--font-display); font-size:1.15rem; font-weight:800; margin-top:4px;">
+                      Pulsa "🎲 Sortear Duelo" o elige un tema a la izquierda
+                    </div>
+                    <div id="duel-song-artist" style="font-size:0.82rem; color:var(--text-secondary); margin-top:2px;"></div>
+                    <div style="display:flex; gap:8px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
+                      <a class="btn btn-gold btn-sm" id="btn-launch-duel-singstar" href="http://localhost:3000/game" target="_blank" rel="noopener">⚔️ ¡Lanzar Duelo en SingStar!</a>
+                    </div>
+                  </div>
+
+                  <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+                    <div style="font-size:0.78rem; font-weight:700; color:var(--text-secondary); margin-bottom:8px;">
+                      🏆 ¿Quién ganó el duelo? (Ganador +30 pts • Rival +15 pts)
+                    </div>
+                    <div class="form-row-2">
+                      <button type="button" class="btn btn-cyan btn-sm" id="btn-duel-win-p1">🏆 Ganó Jugador 1</button>
+                      <button type="button" class="btn btn-magenta btn-sm" id="btn-duel-win-p2">🏆 Ganó Jugador 2</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="panel-card">
+                  <div class="panel-title">
+                    <span>🏅 Historial de Duelos SingStar</span>
+                    <span class="badge badge-gold" id="duel-count-badge">0 duelos</span>
+                  </div>
+                  <div class="scoreboard-list" id="duel-history-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: KARAOKE LIBRE YOUTUBE (PiKaraoke, SIN Vol. 1 / Vol. 2) -->
+          <div id="activity-tab-karaoke" class="karaoke-tab-wrapper" style="display: none;">
+            <div class="karaoke-server-bar">
+              <div class="karaoke-server-info">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                  <strong style="font-family:var(--font-display); font-size:0.98rem;">🎤 Karaoke Libre YouTube (PiKaraoke Local)</strong>
+                  <span class="badge badge-muted" id="karaoke-server-status">⏳ Comprobando...</span>
+                </div>
+                <span style="font-size:0.8rem; color:var(--text-secondary);" id="karaoke-server-hint">
+                  Cualquier canción de YouTube en formato karaoke proyectada en la TV con QR para añadir desde el móvil.
+                </span>
+              </div>
+              <div class="karaoke-server-actions">
+                <a class="btn btn-gold btn-xs" id="btn-open-karaoke-tv" href="http://localhost:5555/splash" target="_blank" rel="noopener">📺 Pantalla TV</a>
+                <a class="btn btn-cyan btn-xs" id="btn-open-karaoke-remote" href="http://localhost:5555" target="_blank" rel="noopener">📱 Mando Karaoke</a>
+                <button type="button" class="btn btn-glass btn-xs" id="btn-ping-karaoke" title="Comprobar conexión con PiKaraoke">🔄 Comprobar</button>
+              </div>
+            </div>
+
+            <div class="hub-split">
+              <div class="panel-card">
+                <div class="panel-title">
+                  <span>🎶 Buscador de Canciones &amp; Cola del Karaoke</span>
+                  <span class="badge badge-magenta" id="karaoke-queue-count">0 canciones</span>
+                </div>
+
+                <form id="form-karaoke-search" class="karaoke-search-box">
+                  <div class="karaoke-search-row">
+                    <input class="input" id="karaoke-search-input" type="search" placeholder="🔍 Busca CUALQUIER canción o artista (ej. Estopa, Rosalía, Camela, Queen...)" autocomplete="off" />
+                    <button type="submit" class="btn btn-cyan btn-sm" id="btn-karaoke-search">🔍 Buscar</button>
+                  </div>
+                  <div class="karaoke-search-hint">
+                    Búsqueda real en vivo • Clica para abrir en <b>PiKaraoke</b>, <b>YouTube Karaoke</b> o <b>Spotify</b>, escuchar preview 30s o añadir a la cola.
+                  </div>
+                </form>
+
+                <div id="karaoke-catalog-results" class="karaoke-catalog-results" style="display:none;"></div>
+
+                <div class="karaoke-list" id="karaoke-list"></div>
+              </div>
+
+              <div class="panel-card">
+                <div class="panel-title">
+                  <span>➕ Apuntar Canción Manual</span>
+                  <button class="btn btn-magenta btn-xs" id="btn-karaoke-roulette-inline">🎰 Ruleta</button>
+                </div>
+                <form id="form-add-karaoke" class="form-grid">
+                  <div class="field">
+                    <label for="k-song">Canción</label>
+                    <input class="input" id="k-song" type="text" placeholder="Ej: Mi Gran Noche" required />
+                  </div>
+                  <div class="field">
+                    <label for="k-artist">Artista</label>
+                    <input class="input" id="k-artist" type="text" placeholder="Ej: Raphael" required />
+                  </div>
+                  <div class="field">
+                    <label for="k-singer">Cantante / Dúo</label>
+                    <select class="select" id="k-singer"></select>
+                  </div>
+                  <button class="btn btn-gold" type="submit">🎤 Añadir a la Cola</button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: BOARD GAMES TAB (COMENTADO TEMPORALMENTE - se mantiene en el cronograma)
+          <div id="activity-tab-juegos" class="hub-split" style="display: none;">
+            <div class="panel-card">
+              <div class="panel-title">
+                <span>🎲 Juegos Propuestos (¡Vota tus favoritos!)</span>
+              </div>
+              <div class="games-grid" id="games-grid"></div>
+
+              <form id="form-add-game" class="form-grid" style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border-subtle);">
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="g-name">Proponer otro juego de mesa</label>
+                    <input class="input" id="g-name" type="text" placeholder="Ej: Catán, Bang!, Uno No Mercy..." required />
+                  </div>
+                  <div class="field">
+                    <label for="g-vibe">Tipo / Duración</label>
+                    <input class="input" id="g-vibe" type="text" placeholder="Ej: Traición máxima • 30 min" />
+                  </div>
+                </div>
+                <button class="btn btn-cyan btn-sm" type="submit" style="align-self:flex-start;">+ Proponer Juego</button>
+              </form>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-title">
+                <span>🏆 Ranking de Jugones</span>
+              </div>
+              <div class="scoreboard-list" id="games-scoreboard"></div>
+
+              <form id="form-log-win" class="form-grid" style="margin-top:18px; padding-top:16px; border-top:1px solid var(--border-subtle);">
+                <div class="field">
+                  <label for="win-game">¿A qué juego habéis jugado?</label>
+                  <select class="select" id="win-game"></select>
+                </div>
+                <div class="form-row-2">
+                  <div class="field">
+                    <label for="win-player">🥇 Ganador (+30 pts)</label>
+                    <select class="select" id="win-player"></select>
+                  </div>
+                  <div class="field">
+                    <label for="win-runnerup">🥈 Subcampeón (+15 pts)</label>
+                    <select class="select" id="win-runnerup"></select>
+                  </div>
+                </div>
+                <button class="btn btn-gold btn-sm" type="submit">🏆 Registrar Partida &amp; Dar Puntos</button>
+              </form>
+            </div>
+          </div>
+          -->
+        </div>
+      </section>
+
+      <!-- =====================================================
+           SECTION 4.5: CENTRO DE MÚSICA PARTY & SPOTIFY
+           ===================================================== -->
+      <section id="musica" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Cabina DJ Compartida • Todos Controlan la Música</span>
+              <h2 class="section-title">🎵 Centro de Música Party &amp; 💚 Spotify</h2>
+              <p class="section-desc">
+                Añade canciones desde cualquier móvil en el Wi-Fi a la <strong>cola compartida en vivo</strong>. Cuando alguien pulsa <strong>⏭️ Pasar canción</strong> o <strong>⏯️ Play/Pausa</strong>, se sincroniza al instante en el ordenador principal del salón y en todos los móviles abiertos.
+              </p>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span class="badge badge-muted" id="music-party-status">⏳ Conectando Party...</span>
+              <button type="button" class="btn btn-glass btn-xs" id="btn-copy-lan-url" style="display:none;">📋 Copiar enlace Wi-Fi</button>
+            </div>
+          </div>
+
+          <!-- Device Mode Bar: Main PC Speaker vs Mobile Remote -->
+          <div class="karaoke-server-bar music-party-bar">
+            <div class="karaoke-server-info">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong style="font-family:var(--font-display); font-size:0.98rem;">🔊 Modo de este dispositivo</strong>
+                <span class="badge badge-cyan" id="music-mode-badge">📱 Mando Remoto</span>
+              </div>
+              <span style="font-size:0.8rem; color:var(--text-secondary);" id="music-party-activity">
+                Activa <b>🔊 Altavoz Principal</b> solo en el ordenador conectado a los altavoces; en los móviles déjalo en <b>📱 Mando Remoto</b> para añadir y pasar temas.
+              </span>
+            </div>
+            <div class="karaoke-server-actions">
+              <button type="button" class="btn btn-gold btn-xs" id="btn-music-mode-host">🔊 Altavoz Principal (Este PC)</button>
+              <button type="button" class="btn btn-glass btn-xs" id="btn-music-mode-remote">📱 Mando Remoto (Móvil)</button>
+            </div>
+          </div>
+
+          <div class="hub-split" style="margin-top:18px;">
+            <!-- Left: Shared Live Party Player + Search + Queue -->
+            <div class="panel-card">
+              <div class="panel-title">
+                <span>🎛️ Reproductor Party &amp; Cola Compartida</span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <span class="badge badge-gold" id="music-queue-count">0 temas</span>
+                  <button type="button" class="btn btn-glass btn-xs" id="btn-music-clear-queue" title="Vaciar cola compartida">🧹</button>
+                </div>
+              </div>
+
+              <!-- Now Playing Stage -->
+              <div class="music-now-playing" id="music-now-playing">
+                <div class="empty-state-box" style="margin:0;">
+                  🎵 La cola musical compartida está vacía. Busca una canción abajo para empezar la fiesta.
+                </div>
+              </div>
+
+              <!-- Embedded YouTube Full-Song Audio/Video Stage (visible when Host mode active) -->
+              <div id="music-host-player-wrap" class="music-host-player-wrap" style="display:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:0.76rem; color:var(--gold-300);">
+                  <span>🔊 Reproduciendo tema completo en el Altavoz Principal</span>
+                  <span id="music-host-track-status">Listo</span>
+                </div>
+                <div id="music-yt-player-slot" class="music-yt-player-slot"></div>
+              </div>
+
+              <!-- Shared Controls (work from EVERY phone!) -->
+              <div class="music-transport-bar">
+                <button type="button" class="btn btn-glass btn-sm" id="btn-music-prev">⏮️ Anterior</button>
+                <button type="button" class="btn btn-gold btn-sm" id="btn-music-toggle-play">▶️ Play</button>
+                <button type="button" class="btn btn-magenta btn-sm" id="btn-music-next">⏭️ Pasar Canción</button>
+              </div>
+
+              <!-- Add song search bar -->
+              <form id="form-music-search" class="karaoke-search-box" style="margin-top:16px;">
+                <div class="karaoke-search-row">
+                  <input class="input" id="music-search-input" type="search" placeholder="🔍 Buscar canción para añadir a la cola Party o abrir en Spotify..." autocomplete="off" />
+                  <button type="submit" class="btn btn-cyan btn-sm">🔍 Buscar</button>
+                </div>
+                <div class="karaoke-search-hint">
+                  Al añadir un tema se sincroniza al instante en todos los móviles y resuelve el audio completo automáticamente para el PC principal.
+                </div>
+              </form>
+
+              <div id="music-search-results" class="karaoke-catalog-results" style="display:none;"></div>
+
+              <!-- Shared Queue -->
+              <div class="karaoke-list" id="music-party-queue" style="margin-top:12px;"></div>
+            </div>
+
+            <!-- Right: Official Spotify Playlist Hub -->
+            <div class="panel-card spotify-panel">
+              <div class="panel-title">
+                <span>💚 Mi Spotify de la Fiesta</span>
+                <a class="btn btn-spotify btn-xs" id="btn-open-my-spotify" href="https://open.spotify.com" target="_blank" rel="noopener" style="display:none;">💚 Abrir Spotify</a>
+              </div>
+              <p style="font-size:0.84rem; color:var(--text-secondary); margin-bottom:12px;">
+                Pega aquí el enlace de tu <strong>playlist de Nochevieja</strong> en Spotify. Se sincroniza con todos los dispositivos para que cualquiera pueda abrirla o darle al Play desde aquí.
+              </p>
+              <form id="form-spotify-link" class="form-grid" style="gap:10px;">
+                <div class="field">
+                  <label for="spotify-url-input">Enlace de Spotify (playlist, álbum, canción o perfil)</label>
+                  <div style="display:flex; gap:8px;">
+                    <input class="input" id="spotify-url-input" type="url" placeholder="https://open.spotify.com/playlist/..." />
+                    <button class="btn btn-spotify btn-sm" type="submit">💾 Guardar</button>
+                  </div>
+                </div>
+              </form>
+              <div id="spotify-embed-container" class="spotify-embed-container"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           SECTION 4.8: FOTOS DE LA NOCHE & ÁLBUM GOOGLE DRIVE
+           ===================================================== -->
+      <section id="fotos" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Álbum Compartido en Vivo • Copia en Google Drive</span>
+              <h2 class="section-title">📸 Fotos de la Noche &amp; Google Drive</h2>
+              <p class="section-desc">
+                Sube fotos desde tu móvil o PC durante la fiesta: aparecen al instante en el muro para todos y se guardan automáticamente en la carpeta compartida de <strong>Google Drive</strong> del grupo.
+              </p>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <span class="badge badge-gold" id="photos-total-badge">📸 0 fotos</span>
+              <button type="button" class="btn btn-glass btn-sm" id="btn-open-drive-setup">☁️ Configurar Drive</button>
+            </div>
+          </div>
+
+          <!-- Google Drive Sync Bar -->
+          <div class="karaoke-server-bar drive-sync-bar">
+            <div class="karaoke-server-info">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong style="font-family:var(--font-display); font-size:0.98rem;">☁️ Álbum Google Drive del Grupo</strong>
+                <span class="badge badge-muted" id="drive-sync-status">💾 Guardado local (Drive sin vincular)</span>
+              </div>
+              <span style="font-size:0.8rem; color:var(--text-secondary);" id="drive-sync-hint">
+                Todas las fotos se guardan a calidad original en <code>fotos-nochevieja/</code> y, al conectar tu carpeta de Drive, se suben solas a la nube para los 10.
+              </span>
+            </div>
+            <div class="karaoke-server-actions">
+              <a class="btn btn-gold btn-xs" id="btn-open-drive-album" href="#" target="_blank" rel="noopener" style="display:none;">📁 Abrir Google Drive</a>
+              <button type="button" class="btn btn-cyan btn-xs" id="btn-sync-drive-pending" style="display:none;">☁️ Subir pendientes</button>
+              <button type="button" class="btn btn-glass btn-xs" id="btn-open-drive-setup-2">⚙️ Conectar Drive</button>
+            </div>
+          </div>
+
+          <!-- Upload Form -->
+          <div class="panel-card photo-upload-card" style="margin-top:18px;">
+            <form id="form-upload-photo" class="photo-upload-form">
+              <label class="photo-dropzone" for="input-photo-files" id="photo-dropzone">
+                <input type="file" id="input-photo-files" accept="image/*" multiple style="display:none;" />
+                <span style="font-size:2rem;">📸</span>
+                <strong style="font-family:var(--font-display); font-size:1.05rem;">Toca aquí para hacer foto o elegir varias de tu galería</strong>
+                <span style="font-size:0.8rem; color:var(--text-muted);" id="photo-selected-info">
+                  Puedes seleccionar varias fotos a la vez • Se etiquetan con tu usuario automáticamente
+                </span>
+              </label>
+
+              <div class="photo-upload-controls">
+                <input class="input" id="input-photo-caption" type="text" placeholder="Añade un pie de foto gracioso (opcional)..." maxlength="200" />
+                <button type="submit" class="btn btn-magenta" id="btn-submit-photos">🚀 Subir Foto(s) a la Fiesta</button>
+              </div>
+              <div id="photo-upload-progress" style="display:none; font-size:0.82rem; color:var(--cyan-400); font-weight:700;"></div>
+            </form>
+          </div>
+
+          <!-- Live Photo Gallery Wall -->
+          <div class="photos-wall-grid" id="photos-wall-grid">
+            <div class="empty-state-box" style="grid-column: 1 / -1;">
+              📸 Todavía no hay fotos subidas. ¡Inaugura el álbum con la primera foto de la Nochevieja!
+            </div>
+          </div>
+
+          <div id="photos-show-more-wrap" style="text-align:center; margin-top:18px; display:none;">
+            <button type="button" class="btn btn-glass btn-sm" id="btn-photos-show-more">🖼️ Ver todas las fotos</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================================
+           SECTION 5: RULETA DEL CAOS & CÁPSULA DEL TIEMPO 2027 (COMENTADO TEMPORALMENTE)
+           =====================================================
+      <section id="extras" class="section">
+        <div class="container">
+          <div class="section-header">
+            <div>
+              <span class="section-kicker">Salseo Extra de Nochevieja</span>
+              <h2 class="section-title">🎡 Ruleta del Caos &amp; 🔮 Cápsula del Tiempo 2027</h2>
+              <p class="section-desc">
+                Ruleta recargada con retos y chistes internos del grupo (¡y puedes añadir más sobre la marcha!) más la cápsula de predicciones para 2027.
+              </p>
+            </div>
+          </div>
+
+          <div class="extras-grid">
+            [ROULETTE]
+            <div class="panel-card">
+              <div class="panel-title">
+                <span>🎡 La Ruleta del Caos (Edición Sin Piedad)</span>
+                <span class="badge badge-magenta" id="roulette-count-badge">12 retos</span>
+              </div>
+              <div class="roulette-wrap">
+                <div class="wheel-stage">
+                  <div class="wheel-pointer"></div>
+                  <canvas id="roulette-canvas" width="420" height="420"></canvas>
+                </div>
+                <button class="btn btn-magenta" id="btn-spin-wheel">🎰 ¡GIRAR LA RULETA!</button>
+                <div class="roulette-result" id="roulette-result">
+                  <span style="font-size:0.84rem; color:var(--text-muted);">Pulsa el botón para que el destino elija un reto brutal de Nochevieja...</span>
+                </div>
+                <form id="form-add-roulette" style="display:flex; gap:8px; width:100%;">
+                  <input class="input" id="input-new-challenge" type="text" placeholder="Añadir reto loco propio a la ruleta..." required />
+                  <button class="btn btn-glass btn-sm" type="submit">+ Añadir</button>
+                </form>
+              </div>
+            </div>
+
+            [TIME CAPSULE 2027]
+            <div class="panel-card">
+              <div class="panel-title">
+                <span>🔮 Cápsula del Tiempo 2027</span>
+                <span class="badge badge-violet" id="capsule-count-badge">0 notas</span>
+              </div>
+              <div class="capsule-list" id="capsule-list"></div>
+
+              <form id="form-add-capsule" class="form-grid">
+                <div class="field">
+                  <label for="cap-author">¿Quién escribe?</label>
+                  <select class="select" id="cap-author"></select>
+                </div>
+                <div class="field">
+                  <label for="cap-text">Predicción, promesa o confesión para 2027</label>
+                  <textarea class="textarea" id="cap-text" placeholder="Ej: En 2027 Marcos se compra coche y Rodrigo deja las cartitas..." required></textarea>
+                </div>
+                <button class="btn btn-gold btn-sm" type="submit">✨ Guardar en la Cápsula 2027</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+      -->
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p class="gold-text" style="font-family:var(--font-display); font-weight:800; font-size:1.05rem; margin-bottom:6px;">
+          NOCHEVIEJA 2026 → 2027 • EDICIÓN VIP 3.0
+        </p>
+        <p>Programado con absoluta genialidad por <b>Vicen Sargues</b> (el puto amo) para los 10 de siempre. Todo se guarda automáticamente en caché local.</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- =====================================================
+       MODALS
+       ===================================================== -->
+
+  <!-- 0A. USER PICKER MODAL ("¿Quién eres?") -->
+  <div class="modal-backdrop" id="modal-user-picker">
+    <div class="modal-box" role="dialog" aria-modal="true" style="max-width:620px;">
+      <div class="modal-head">
+        <h3 class="modal-title">👋 ¿Quién eres de los 10?</h3>
+        <button class="modal-close" data-close-modal="modal-user-picker" id="btn-close-user-picker">&times;</button>
+      </div>
+      <p style="font-size:0.88rem; color:var(--text-secondary);">
+        Elige tu perfil para quedar guardado en caché, usar tus puntos para mandar tragos y comprobar si alguien te ha dejado <b>tragos pendientes</b> 🍻. Puedes cambiar de usuario arriba cuando quieras.
+      </p>
+      <div class="user-picker-grid" id="user-picker-grid"></div>
+    </div>
+  </div>
+
+  <!-- 0B. PENDING DRINKS ALERT POPUP -->
+  <div class="modal-backdrop" id="modal-pending-drinks">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title" id="pending-drinks-modal-title">🚨 ¡Tienes Tragos Pendientes!</h3>
+        <button class="modal-close" data-close-modal="modal-pending-drinks">&times;</button>
+      </div>
+      <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:14px;" id="pending-drinks-modal-sub">
+        Tus amigos se han gastado sus puntos en ti con mucho cariño. ¡A cumplir!
+      </p>
+      <div class="pending-drinks-list" id="my-pending-drinks-list"></div>
+      <div style="display:flex; justify-content:flex-end; margin-top:16px;">
+        <button class="btn btn-gold btn-sm" data-close-modal="modal-pending-drinks">Entendido, voy a por mi copa 🥂</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 0C. COMPLETE ACTIVITY & AWARD POINTS MODAL -->
+  <div class="modal-backdrop" id="modal-complete-activity">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title">🏆 Completar Actividad &amp; Repartir Puntos</h3>
+        <button class="modal-close" data-close-modal="modal-complete-activity">&times;</button>
+      </div>
+      <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:14px;" id="complete-activity-name"></p>
+      <form id="form-complete-activity" class="form-grid">
+        <input type="hidden" id="ca-plan-id" />
+        <div class="field">
+          <label for="ca-winner">🥇 Ganador de la actividad (+50 pts)</label>
+          <select class="select" id="ca-winner"></select>
+        </div>
+        <div class="field">
+          <label for="ca-runnerup">🥈 Subcampeón (+25 pts)</label>
+          <select class="select" id="ca-runnerup"></select>
+        </div>
+        <div class="field" style="display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" id="ca-everyone-bonus" checked style="width:16px; height:16px; accent-color:var(--gold-400);" />
+          <label for="ca-everyone-bonus" style="margin:0; cursor:pointer;">Dar también +10 pts a todos los demás por participar</label>
+        </div>
+        <button class="btn btn-gold" type="submit">✅ Marcar Completada &amp; Repartir Puntos</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 0D. KARAOKE SLOT ROULETTE MODAL -->
+  <div class="modal-backdrop" id="modal-karaoke-roulette">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title">🎰 Ruleta del Karaoke Pro</h3>
+        <button class="modal-close" data-close-modal="modal-karaoke-roulette">&times;</button>
+      </div>
+      <p style="font-size:0.86rem; color:var(--text-secondary);">
+        Sortea a lo loco quién sube al escenario (solo o en dúo), qué temazo le toca del catálogo y el <b>reto vocal obligatorio</b>.
+      </p>
+
+      <div class="field" style="margin-top:12px;">
+        <label for="kr-mode">Formato</label>
+        <select class="select" id="kr-mode">
+          <option value="mix">🎲 Sorpresa (Solo o Dúo)</option>
+          <option value="solo">🎤 Solista</option>
+          <option value="duo">🔥 Dúo Explosivo</option>
+        </select>
+      </div>
+
+      <div class="karaoke-slots-grid">
+        <div class="karaoke-slot-box" id="slot-singer-box">
+          <div class="karaoke-slot-label">🎤 Cantante(s)</div>
+          <div class="karaoke-slot-value" id="slot-singer">¿Quién se atreve?</div>
+        </div>
+        <div class="karaoke-slot-box" id="slot-song-box">
+          <div class="karaoke-slot-label">🎶 Temazo del Catálogo</div>
+          <div class="karaoke-slot-value" id="slot-song">Pulsa girar...</div>
+        </div>
+        <div class="karaoke-slot-box" id="slot-twist-box">
+          <div class="karaoke-slot-label">🔥 Reto Vocal Obligatorio</div>
+          <div class="karaoke-slot-value" id="slot-twist">Sin piedad</div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button class="btn btn-magenta" id="btn-spin-karaoke-slots">🎰 ¡GIRAR RULETA KARAOKE!</button>
+        <button class="btn btn-gold" id="btn-accept-karaoke-spin" disabled>✅ Meter a la Cola</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. VIP PASS MODAL -->
+  <div class="modal-backdrop" id="modal-vip">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title">🎫 Pase VIP Oficial</h3>
+        <button class="modal-close" data-close-modal="modal-vip">&times;</button>
+      </div>
+      <div class="field" style="margin-bottom:14px;">
+        <label for="vip-guest-select">Cambiar invitado:</label>
+        <select class="select" id="vip-guest-select"></select>
+      </div>
+      <div id="vip-ticket-container"></div>
+      <div style="display:flex; gap:10px; margin-top:16px; justify-content:flex-end;">
+        <button class="btn btn-glass btn-sm" id="btn-copy-invite">📋 Copiar Texto Invitación</button>
+        <button class="btn btn-gold btn-sm" id="btn-celebrate-vip">✨ Celebrar Pase</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. VOTE COCKTAIL MODAL -->
+  <div class="modal-backdrop" id="modal-vote-cocktail">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title" id="vote-modal-title">🍸 Puntuar Cóctel</h3>
+        <button class="modal-close" data-close-modal="modal-vote-cocktail">&times;</button>
+      </div>
+      <form id="form-vote-cocktail" class="form-grid">
+        <input type="hidden" id="vote-cocktail-id" />
+        <div class="field">
+          <label for="vote-voter">¿Quién está votando?</label>
+          <select class="select" id="vote-voter"></select>
+        </div>
+        <div class="range-row">
+          <div class="range-head"><span>😋 Sabor</span><strong id="val-sabor">8</strong></div>
+          <input type="range" id="range-sabor" min="1" max="10" value="8" />
+        </div>
+        <div class="range-row">
+          <div class="range-head"><span>📸 Presentación / Postura</span><strong id="val-estetica">8</strong></div>
+          <input type="range" id="range-estetica" min="1" max="10" value="8" />
+        </div>
+        <div class="range-row">
+          <div class="range-head"><span>🤯 Originalidad</span><strong id="val-originalidad">8</strong></div>
+          <input type="range" id="range-originalidad" min="1" max="10" value="8" />
+        </div>
+        <div class="range-row">
+          <div class="range-head"><span>☢️ Nivel Peligro / Graduación</span><strong id="val-peligro">7</strong></div>
+          <input type="range" id="range-peligro" min="1" max="10" value="7" />
+        </div>
+        <button class="btn btn-gold" type="submit">⭐ Guardar Puntuación</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. EDIT COCKTAIL MODAL -->
+  <div class="modal-backdrop" id="modal-edit-cocktail">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title">🍹 Editar Cóctel de Autor</h3>
+        <button class="modal-close" data-close-modal="modal-edit-cocktail">&times;</button>
+      </div>
+      <form id="form-edit-cocktail" class="form-grid">
+        <input type="hidden" id="edit-cocktail-id" />
+        <div class="field">
+          <label for="ec-name">Nombre del Cóctel</label>
+          <input class="input" id="ec-name" type="text" required />
+        </div>
+        <div class="field">
+          <label for="ec-ingredients">Ingredientes / Receta Secreta</label>
+          <textarea class="textarea" id="ec-ingredients" required></textarea>
+        </div>
+        <div class="field">
+          <label for="ec-vibe">Etiqueta / Vibe</label>
+          <input class="input" id="ec-vibe" type="text" placeholder="Ej: Tropical Peligroso, Clásico Elegante..." />
+        </div>
+        <button class="btn btn-cyan" type="submit">💾 Guardar Cóctel</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. ADD PLAN MODAL -->
+  <div class="modal-backdrop" id="modal-add-plan">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title">🗓️ Añadir Nuevo Plan</h3>
+        <button class="modal-close" data-close-modal="modal-add-plan">&times;</button>
+      </div>
+      <form id="form-add-plan" class="form-grid">
+        <div class="form-row-2">
+          <div class="field">
+            <label for="p-time">Hora (Ej: 17:30)</label>
+            <input class="input" id="p-time" type="text" placeholder="17:30" required />
+          </div>
+          <div class="field">
+            <label for="p-emoji">Emoji</label>
+            <input class="input" id="p-emoji" type="text" value="🎉" maxlength="4" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="p-title">Título del plan</label>
+          <input class="input" id="p-title" type="text" placeholder="Ej: Torneo de Mario Kart / Bingo Musical" required />
+        </div>
+        <div class="field">
+          <label for="p-desc">Descripción divertida</label>
+          <textarea class="textarea" id="p-desc" placeholder="¿Qué vamos a liar exactamente?" required></textarea>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label for="p-cat">Categoría</label>
+            <select class="select" id="p-cat">
+              <option value="comida">🥘 Comida &amp; Picoteo</option>
+              <option value="juegos">🎲 Juegos &amp; Retos</option>
+              <option value="karaoke">🎤 Karaoke</option>
+              <option value="cocteles">🍸 Cócteles &amp; Gala</option>
+              <option value="climax">🥂 Campanadas / Clímax</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="p-host">Responsable</label>
+            <input class="input" id="p-host" type="text" placeholder="Ej: Todos / Marcos" />
+          </div>
+        </div>
+        <button class="btn btn-gold" type="submit">✨ Añadir al Cronograma</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. UNLOCK KEKA'S HUSBAND MODAL -->
+  <div class="modal-backdrop" id="modal-unlock-husband">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title">🔓 Desbloquear a "Keka's Husband"</h3>
+        <button class="modal-close" data-close-modal="modal-unlock-husband">&times;</button>
+      </div>
+      <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:14px;">
+        ¡Momento histórico! Si por fin habéis descubierto cómo se llama el novio de La China Keka, escríbelo abajo para desbloquear oficialmente su personaje en toda la app.
+      </p>
+      <form id="form-unlock-husband" class="form-grid">
+        <div class="field">
+          <label for="husband-real-name">Nombre real (o nuevo apodo oficial)</label>
+          <input class="input" id="husband-real-name" type="text" placeholder="Ej: Carlos (alias Keka's Husband)" required />
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-gold" type="submit" style="flex:1;">🎉 ¡Desbloquear Personaje!</button>
+          <button class="btn btn-glass btn-sm" type="button" id="btn-relock-husband">🔒 Volver a ocultar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. CAMPANADAS SIMULATOR MODAL -->
+  <div class="modal-backdrop" id="modal-campanadas">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title">🔔 Simulador Oficial de Campanadas 2027</h3>
+        <button class="modal-close" data-close-modal="modal-campanadas">&times;</button>
+      </div>
+      <p style="font-size:0.86rem; color:var(--text-secondary); margin-bottom:14px;">
+        ¡Cuidado con los cuartos! Practica antes de las 00:00 o úsalo en directo si falla la tele. Incluye sonido de campana sintetizada y 12 uvas interactivas.
+      </p>
+      <div class="campanadas-display">
+        <div class="campanadas-big" id="campanadas-status">Listos para los Cuartos...</div>
+        <div style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;" id="campanadas-sub">
+          Pulsa "Empezar" cuando todos tengan las 12 uvas en la mano.
+        </div>
+      </div>
+      <div class="grapes-grid" id="grapes-grid"></div>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button class="btn btn-gold" id="btn-start-campanadas">🍇 ¡Empezar (Cuartos + 12 Uvas)!</button>
+        <button class="btn btn-glass btn-sm" id="btn-stop-campanadas">⏹️ Parar / Reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. SETTINGS / EXPORT / IMPORT MODAL -->
+  <div class="modal-backdrop" id="modal-settings">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3 class="modal-title">⚙️ Ajustes, Karaoke Local y Reinicio</h3>
+        <button class="modal-close" data-close-modal="modal-settings">&times;</button>
+      </div>
+      <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:16px;">
+        Todos tus cambios (usuario activo, puntos, tragos pendientes, cócteles, karaoke, Spotify y ganadores) se guardan automáticamente en caché local.
+      </p>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="settings-singstar-url">⚔️ URL de SingStar Local (AllKaraoke)</label>
+          <div style="display:flex; gap:8px;">
+            <input class="input" id="settings-singstar-url" type="url" placeholder="http://localhost:3000" />
+            <button type="button" class="btn btn-magenta btn-sm" id="btn-save-singstar-url">💾 Guardar</button>
+          </div>
+          <span style="font-size:0.74rem; color:var(--text-muted); margin-top:4px; display:block;">
+            Por defecto <code>http://localhost:3000</code>. Si está apagado, usa <code>https://allkaraoke.party</code> automáticamente.
+          </span>
+        </div>
+
+        <div class="field">
+          <label for="settings-karaoke-url">🎤 URL del Karaoke Libre Local (PiKaraoke)</label>
+          <div style="display:flex; gap:8px;">
+            <input class="input" id="settings-karaoke-url" type="url" placeholder="http://localhost:5555" />
+            <button type="button" class="btn btn-cyan btn-sm" id="btn-save-karaoke-url">💾 Guardar</button>
+          </div>
+          <span style="font-size:0.74rem; color:var(--text-muted); margin-top:4px; display:block;">
+            Por defecto <code>http://localhost:5555</code>. Si entras desde el móvil por Wi-Fi, pon la IP local del PC (ej. <code>http://192.168.0.109:5555</code>).
+          </span>
+        </div>
+
+        <hr style="border:none; border-top:1px solid var(--border-subtle); margin:4px 0;" />
+
+        <button class="btn btn-gold" id="btn-export-json">💾 Descargar copia de seguridad (.json)</button>
+        <label class="btn btn-glass" style="cursor:pointer;">
+          📂 Importar copia (.json)
+          <input type="file" id="input-import-json" accept="application/json" style="display:none;" />
+        </label>
+
+        <hr style="border:none; border-top:1px solid var(--border-subtle); margin:4px 0;" />
+
+        <button class="btn btn-magenta" id="btn-reset-blank">🧹 Reiniciar todo a cero (Dejar web en blanco)</button>
+        <button class="btn btn-glass btn-sm" id="btn-reset-data">🎭 Cargar datos de ejemplo / demo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. CONFIRM BLANK RESET MODAL -->
+  <div class="modal-backdrop" id="modal-confirm-blank">
+    <div class="modal-box" role="dialog" aria-modal="true" style="max-width:490px;">
+      <div class="modal-head">
+        <h3 class="modal-title">🧹 ¿Dejar la web completamente a cero?</h3>
+        <button class="modal-close" data-close-modal="modal-confirm-blank">&times;</button>
+      </div>
+      <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:12px;">
+        Esto dejará la fiesta lista para empezar desde <strong>cero</strong> (sin datos de prueba):
+      </p>
+      <ul class="reset-checklist">
+        <li>✅ <span>Se mantienen los <strong>10 usuarios</strong>, el cronograma, la tienda de tragos y la ruleta.</span></li>
+        <li>🧹 <span>Todos los <strong>puntos y contadores</strong> pasan a <b>0</b>.</span></li>
+        <li>🍸 <span>Todos los <strong>cócteles</strong> quedan en <i>"Rellena aquí tu cóctel"</i> con <b>0 votos</b> y sin ganadores.</span></li>
+        <li>🎤 <span>Se vacían la <strong>cola de canciones</strong>, los <strong>comentarios</strong>, los <strong>tragos pendientes</strong> y las <strong>victorias de juegos</strong>.</span></li>
+      </ul>
+      <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:18px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-glass btn-sm" data-close-modal="modal-confirm-blank">Cancelar</button>
+        <button type="button" class="btn btn-magenta" id="btn-confirm-blank-execute">🧹 ¡Sí, reiniciar todo a cero!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. GOOGLE DRIVE SETUP MODAL -->
+  <div class="modal-backdrop" id="modal-drive-setup">
+    <div class="modal-box" role="dialog" aria-modal="true" style="max-width:600px;">
+      <div class="modal-head">
+        <h3 class="modal-title">☁️ Conectar Google Drive del Grupo</h3>
+        <button class="modal-close" data-close-modal="modal-drive-setup">&times;</button>
+      </div>
+      <p style="font-size:0.86rem; color:var(--text-secondary); margin-bottom:14px;">
+        Configura el enlace de tu carpeta compartida de Google Drive (para que todos puedan ver el álbum completo) y, para que cada foto que suba cualquier amigo se envíe <strong>automáticamente</strong> a esa carpeta, conecta el script gratuito de Google Apps Script en 1 minuto:
+      </p>
+
+      <form id="form-drive-config" class="form-grid">
+        <div class="field">
+          <label for="drive-folder-url-input">1️⃣ Enlace de la carpeta compartida de Google Drive (para que entren los 10)</label>
+          <input class="input" id="drive-folder-url-input" type="url" placeholder="https://drive.google.com/drive/folders/..." />
+        </div>
+
+        <div class="field">
+          <label for="drive-webhook-url-input">2️⃣ URL de Google Apps Script (subida automática en la nube)</label>
+          <input class="input" id="drive-webhook-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+
+        <div class="drive-steps-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.82rem; color:var(--gold-300);">⚡ Cómo sacar la URL de subida automática (1 minuto, 100 % gratis)</strong>
+            <button type="button" class="btn btn-cyan btn-xs" id="btn-copy-apps-script">📋 Copiar código Apps Script</button>
+          </div>
+          <ol style="padding-left:18px; font-size:0.78rem; color:var(--text-secondary); display:flex; flex-direction:column; gap:4px;">
+            <li>Crea una carpeta en Google Drive, compártela con los 10 y pega su enlace arriba.</li>
+            <li>Abre <a href="https://script.google.com" target="_blank" rel="noopener" style="color:var(--cyan-400);">script.google.com</a> → <b>Nuevo proyecto</b> → pega el código copiado (también está en <code>DRIVE_APPS_SCRIPT.gs</code>) y pon el ID de tu carpeta.</li>
+            <li>Pulsa <b>Implementar → Nueva implementación → Aplicación web</b> (Ejecutar como: <b>Yo</b>, Acceso: <b>Cualquier usuario</b>).</li>
+            <li>Copia la URL que termina en <code>/exec</code> y pégala en el campo 2️⃣ arriba.</li>
+          </ol>
+        </div>
+
+        <div class="field">
+          <label for="drive-local-dir-input">💻 (Opcional) Carpeta local sincronizada en Windows (si usas Google Drive para PC / OneDrive)</label>
+          <input class="input" id="drive-local-dir-input" type="text" placeholder="Ej: G:\Mi unidad\Nochevieja 2026 Fotos" />
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;">
+          <button type="button" class="btn btn-glass btn-sm" data-close-modal="modal-drive-setup">Cancelar</button>
+          <button type="submit" class="btn btn-gold">💾 Guardar Configuración de Drive</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 10. PHOTO LIGHTBOX MODAL -->
+  <div class="modal-backdrop" id="modal-photo-lightbox">
+    <div class="modal-box photo-lightbox-box" role="dialog" aria-modal="true">
+      <div class="modal-head" style="margin-bottom:12px;">
+        <div>
+          <h3 class="modal-title" id="lightbox-author" style="font-size:1.1rem;">📸 Foto</h3>
+          <div style="font-size:0.78rem; color:var(--text-muted);" id="lightbox-meta"></div>
+        </div>
+        <button class="modal-close" data-close-modal="modal-photo-lightbox">&times;</button>
+      </div>
+      <div class="lightbox-img-stage">
+        <button type="button" class="lightbox-nav-btn prev" id="btn-lightbox-prev" aria-label="Anterior">‹</button>
+        <img id="lightbox-img" src="" alt="Foto Nochevieja" />
+        <button type="button" class="lightbox-nav-btn next" id="btn-lightbox-next" aria-label="Siguiente">›</button>
+      </div>
+      <p id="lightbox-caption" style="font-size:0.92rem; color:var(--text-primary); margin-top:12px; text-align:center;"></p>
+      <div style="display:flex; gap:8px; justify-content:center; margin-top:14px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-magenta btn-xs" id="btn-lightbox-like">❤️ Me gusta (0)</button>
+        <a class="btn btn-cyan btn-xs" id="btn-lightbox-download" href="#" download>⬇️ Descargar</a>
+        <a class="btn btn-gold btn-xs" id="btn-lightbox-drive" href="#" target="_blank" rel="noopener" style="display:none;">☁️ Ver en Drive</a>
+        <button type="button" class="btn btn-glass btn-xs" id="btn-lightbox-delete">🗑️ Borrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/roulette.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/music-singstar.js"></script>
+  <script src="js/photos.js"></script>
+</body>
+</html>

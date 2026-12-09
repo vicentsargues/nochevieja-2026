@@ -1,0 +1,18 @@
+# Subproyectos locales pesados (se descargan/arrancan aparte en local)
+karaoke-local/
+singstar-local/
+karaoke-songs/
+
+# Fotos subidas en ejecución y estados runtime/privados
+fotos-nochevieja/
+party-music-state.json
+party-photos-state.json
+.env
+
+# Entornos y temporales
+node_modules/
+.venv/
+__pycache__/
+*.log
+.DS_Store
+Thumbs.db
