@@ -713,18 +713,27 @@
       return;
     }
 
-    fetch('/api/server-info')
-      .then((r) => r.json())
-      .then((info) => {
-        if (info && info.webUrl) {
-          lanShareUrl = info.webUrl;
-          if (copyBtn) {
-            copyBtn.style.display = 'inline-flex';
-            copyBtn.textContent = `📋 Móviles: ${info.webUrl.replace(/^https?:\/\//, '')}`;
+    const isLocalHost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    if (!isLocalHost) {
+      lanShareUrl = window.location.origin;
+      if (copyBtn) {
+        copyBtn.style.display = 'inline-flex';
+        copyBtn.textContent = '📋 Copiar enlace de la fiesta';
+      }
+    } else {
+      fetch('/api/server-info')
+        .then((r) => r.json())
+        .then((info) => {
+          if (info && info.webUrl) {
+            lanShareUrl = info.webUrl;
+            if (copyBtn) {
+              copyBtn.style.display = 'inline-flex';
+              copyBtn.textContent = `📋 Móviles: ${info.webUrl.replace(/^https?:\/\//, '')}`;
+            }
           }
-        }
-      })
-      .catch(() => {});
+        })
+        .catch(() => {});
+    }
 
     try {
       const es = new EventSource('/api/music/events');

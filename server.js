@@ -229,6 +229,7 @@ function loadPhotosState() {
       const parsed = JSON.parse(fs.readFileSync(PHOTOS_STATE_FILE, 'utf-8'));
       if (parsed && Array.isArray(parsed.photos)) {
         const merged = { ...defaultPhotosState(), ...parsed };
+        merged.photos = merged.photos.filter((p) => p && p.filename && fs.existsSync(path.join(PHOTOS_DIR, p.filename)));
         if (!merged.driveFolderUrl && DEFAULT_DRIVE_FOLDER_URL) merged.driveFolderUrl = DEFAULT_DRIVE_FOLDER_URL;
         if (!merged.driveWebhookUrl && DEFAULT_DRIVE_WEBHOOK_URL) merged.driveWebhookUrl = DEFAULT_DRIVE_WEBHOOK_URL;
         return merged;
