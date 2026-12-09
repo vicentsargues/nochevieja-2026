@@ -175,17 +175,23 @@
   }
 
   let lastSyncedRevision = 0;
+  let hasInitialServerSync = !IS_HTTP_SERVER;
 
-  function saveState(skipServerPush = false) {
+  function saveState(skipServerPush = false, forceReset = false) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (_) {}
 
-    if (!skipServerPush && IS_HTTP_SERVER) {
+    if (!skipServerPush && IS_HTTP_SERVER && (hasInitialServerSync || forceReset)) {
       fetch('/api/app/state', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ state, clientId: CLIENT_ID })
+        body: JSON.stringify({
+          state,
+          clientId: CLIENT_ID,
+          baseRevision: lastSyncedRevision,
+          forceReset: Boolean(forceReset)
+        })
       })
         .then((r) => r.json())
         .then((d) => {
@@ -200,6 +206,7 @@
     if (originClientId && originClientId === CLIENT_ID) return;
     if (revision && revision <= lastSyncedRevision) return;
     lastSyncedRevision = revision || Date.now();
+    hasInitialServerSync = true;
 
     const prevMyPendingIds = new Set(
       currentUserId ? getPendingDrinksFor(currentUserId).map((d) => d.id) : []
@@ -235,8 +242,9 @@
           if (payload && payload.state) {
             applyRemoteState(payload.state, payload.revision, payload.originClientId);
           } else if (payload && payload.state === null) {
-            // Server has no shared state yet -> seed server with current state
-            saveState(false);
+            // Server has no shared state yet -> seed server ONCE with current state
+            hasInitialServerSync = true;
+            saveState(false, false);
           }
         } catch (_) {}
       });
@@ -393,6 +401,9 @@
     const showAdmin = isAdminBisent();
     if (resetZeroBtn) resetZeroBtn.style.display = showAdmin ? 'inline-flex' : 'none';
     if (settingsBtn) settingsBtn.style.display = showAdmin ? 'inline-flex' : 'none';
+    if (window.NYE_MUSIC_SINGSTAR && window.NYE_MUSIC_SINGSTAR.onUserChanged) {
+      window.NYE_MUSIC_SINGSTAR.onUserChanged();
+    }
 
     if (!user) {
       emojiEl.textContent = '👤';
@@ -2598,7 +2609,7 @@
           const parsed = normalizeState(JSON.parse(reader.result));
           if (parsed) {
             state = parsed;
-            saveState();
+            saveState(false, true);
             if (document.getElementById('roulette-canvas')) window.NYE_ROULETTE.setItems(state.rouletteChallenges);
             renderAll();
             checkKaraokeServerStatus(false);
@@ -2633,7 +2644,7 @@
       apiSearchResults = [];
       const searchEl = document.getElementById('karaoke-search-input');
       if (searchEl) searchEl.value = '';
-      saveState();
+      saveState(false, true);
       if (document.getElementById('roulette-canvas')) window.NYE_ROULETTE.setItems(state.rouletteChallenges);
       renderAll();
       checkKaraokeServerStatus(false);
@@ -2643,13 +2654,14 @@
     });
 
     document.getElementById('btn-reset-data').addEventListener('click', () => {
+      if (!isAdminBisent()) return;
       stopAudioPreview();
       const prevServer = state.karaokeServerUrl;
       const prevSingstar = state.singstarServerUrl;
       state = clone(window.NYE_DEFAULT_DATA);
       state.karaokeServerUrl = prevServer || 'http://localhost:5555';
       state.singstarServerUrl = prevSingstar || 'http://localhost:3000';
-      saveState();
+      saveState(false, true);
       try { localStorage.removeItem(USER_CACHE_KEY); } catch (_) {}
       currentUserId = null;
       if (document.getElementById('roulette-canvas')) window.NYE_ROULETTE.setItems(state.rouletteChallenges);
@@ -2670,6 +2682,7 @@
     renderSpotifyPanel,
     getActiveUser,
     getGuestById,
+    isAdminBisent,
     showToast,
     esc,
     buildSpotifySearchUrl,

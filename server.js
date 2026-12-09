@@ -113,6 +113,7 @@ function defaultMusicState() {
     currentIndex: 0,
     isPlaying: false,
     spotifyPlaylistUrl: '',
+    actionId: 0,
     lastActionBy: null,
     lastActionText: '',
     updatedAt: Date.now()
@@ -141,7 +142,21 @@ function saveMusicState() {
   scheduleCloudDbSave();
 }
 
-function broadcastMusicState(eventType = 'state') {
+function broadcastMusicClientsOnly() {
+  const payload = JSON.stringify({ connectedClients: sseClients.size });
+  for (const res of sseClients) {
+    try {
+      res.write(`event: clients\ndata: ${payload}\n\n`);
+    } catch (_) {
+      sseClients.delete(res);
+    }
+  }
+}
+
+function broadcastMusicState(eventType = 'state', isUserAction = true) {
+  if (isUserAction) {
+    musicState.actionId = Number(musicState.actionId || 0) + 1;
+  }
   musicState.updatedAt = Date.now();
   saveMusicState();
   const payload = JSON.stringify({
@@ -191,7 +206,7 @@ function resolveYouTubeIdForTrack(track) {
       const found = musicState.queue.find((t) => t.id === track.id);
       if (found && !found.youtubeId) {
         found.youtubeId = vid;
-        broadcastMusicState('state');
+        broadcastMusicState('meta', false);
       }
     }
   };
@@ -696,7 +711,7 @@ const server = http.createServer(async (req, res) => {
       connectedClients: sseClients.size
     });
     res.write(`event: state\ndata: ${initialPayload}\n\n`);
-    broadcastMusicState('clients');
+    broadcastMusicClientsOnly();
 
     const keepAlive = setInterval(() => {
       try {
@@ -709,7 +724,7 @@ const server = http.createServer(async (req, res) => {
     req.on('close', () => {
       clearInterval(keepAlive);
       sseClients.delete(res);
-      broadcastMusicState('clients');
+      broadcastMusicClientsOnly();
     });
     return;
   }
@@ -765,7 +780,16 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const action = String(body.action || '');
       const actor = String(body.actor || 'Alguien');
+      const expectedTrackId = String(body.expectedTrackId || '');
+      const silent = Boolean(body.silent);
       const len = musicState.queue.length;
+      const currentTrack = len > 0 ? musicState.queue[musicState.currentIndex] : null;
+
+      // Guard against concurrent double-skip (e.g. 2 phones or Auto-DJ skipping same track)
+      if ((action === 'next' || action === 'prev') && expectedTrackId && currentTrack && currentTrack.id !== expectedTrackId) {
+        sendJson(res, 200, { ok: true, ignoredDuplicate: true, state: musicState });
+        return;
+      }
 
       if (action === 'next' && len > 0) {
         musicState.currentIndex = (musicState.currentIndex + 1) % len;
@@ -813,8 +837,13 @@ const server = http.createServer(async (req, res) => {
         musicState.queue = [];
         musicState.currentIndex = 0;
         musicState.isPlaying = false;
-        musicState.lastActionBy = actor;
-        musicState.lastActionText = `vació la cola musical 🧹`;
+        if (silent) {
+          musicState.lastActionBy = null;
+          musicState.lastActionText = '';
+        } else {
+          musicState.lastActionBy = actor;
+          musicState.lastActionText = `vació la cola musical 🧹`;
+        }
       } else if (action === 'set_spotify') {
         musicState.spotifyPlaylistUrl = String(body.url || '').trim();
         musicState.lastActionBy = actor;
@@ -826,7 +855,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      broadcastMusicState('state');
+      broadcastMusicState('state', !silent);
       sendJson(res, 200, { ok: true, state: musicState });
     } catch (e) {
       sendJson(res, 400, { error: e.message });
@@ -1041,7 +1070,50 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: 'Estado inválido' });
         return;
       }
-      sharedAppState = nextState;
+      const forceReset = Boolean(body.forceReset);
+      const baseRevision = Number(body.baseRevision || 0);
+
+      // Concurrent write protection: if another phone wrote more recently and this isn't an explicit reset,
+      // merge collections (pendingDrinks, cocktail votes, duelHistory, karaoke) so nothing gets lost!
+      if (sharedAppState && !forceReset && baseRevision > 0 && baseRevision < sharedAppRevision) {
+        const merged = { ...nextState };
+
+        // Merge pendingDrinks by id (preserve 'done' if either side marked it drunk)
+        const drinkMap = new Map();
+        (sharedAppState.pendingDrinks || []).forEach((d) => drinkMap.set(d.id, { ...d }));
+        (nextState.pendingDrinks || []).forEach((d) => {
+          const prev = drinkMap.get(d.id);
+          if (!prev) drinkMap.set(d.id, { ...d });
+          else if (d.status === 'done' || prev.status === 'done') drinkMap.set(d.id, { ...d, status: 'done' });
+        });
+        merged.pendingDrinks = Array.from(drinkMap.values());
+
+        // Merge cocktail votes by voter + keep edited (non-placeholder) cocktails
+        const prevCockMap = new Map((sharedAppState.cocktails || []).map((c) => [c.id, c]));
+        merged.cocktails = (nextState.cocktails || []).map((c) => {
+          const prevC = prevCockMap.get(c.id);
+          if (!prevC) return c;
+          const voteMap = new Map();
+          (prevC.votes || []).forEach((v) => voteMap.set(v.voter, v));
+          (c.votes || []).forEach((v) => voteMap.set(v.voter, v));
+          const keepPrevMeta = c.isPlaceholder && !prevC.isPlaceholder;
+          return {
+            ...(keepPrevMeta ? prevC : c),
+            votes: Array.from(voteMap.values())
+          };
+        });
+
+        // Merge duelHistory by id
+        const duelMap = new Map();
+        (sharedAppState.duelHistory || []).forEach((d) => duelMap.set(d.id, d));
+        (nextState.duelHistory || []).forEach((d) => duelMap.set(d.id, d));
+        merged.duelHistory = Array.from(duelMap.values());
+
+        sharedAppState = merged;
+      } else {
+        sharedAppState = nextState;
+      }
+
       broadcastAppState(String(body.clientId || ''));
       sendJson(res, 200, { ok: true, revision: sharedAppRevision, dbMode: cloudDbMode });
     } catch (e) {

@@ -366,9 +366,10 @@
             syncHostSpeakerPlayback();
           },
           onStateChange: (ev) => {
-            // 0 === ENDED -> auto-skip to next song for everyone!
-            if (ev.data === 0 && isHostSpeakerMode && musicPartyState.queue.length > 1) {
-              sendMusicControl('next', 'Auto-DJ');
+            // 0 === ENDED -> auto-skip to next song for everyone (guarded by expectedTrackId)!
+            if (ev.data === 0 && isHostSpeakerMode && APP.isAdminBisent() && musicPartyState.queue.length > 1) {
+              const cur = musicPartyState.queue[musicPartyState.currentIndex];
+              sendMusicControl('next', 'Auto-DJ', { expectedTrackId: cur ? cur.id : '' });
             }
           }
         }
@@ -379,7 +380,22 @@
     document.head.appendChild(tag);
   }
 
-  function setDeviceSpeakerMode(hostMode) {
+  function applyMusicAdminPermissions() {
+    const isAdmin = Boolean(APP.isAdminBisent && APP.isAdminBisent());
+    const controlsWrap = document.getElementById('music-speaker-controls');
+    const clearBtn = document.getElementById('btn-music-clear-queue');
+    if (controlsWrap) controlsWrap.style.display = isAdmin ? 'flex' : 'none';
+    if (clearBtn) clearBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+    if (!isAdmin && isHostSpeakerMode) {
+      setDeviceSpeakerMode(false, true);
+    }
+  }
+
+  function setDeviceSpeakerMode(hostMode, silent = false) {
+    if (hostMode && (!APP.isAdminBisent || !APP.isAdminBisent())) {
+      if (!silent) APP.showToast('🔒', 'Solo Bisent puede activar el Altavoz Principal.');
+      return;
+    }
     isHostSpeakerMode = Boolean(hostMode);
     const badge = document.getElementById('music-mode-badge');
     const hostBtn = document.getElementById('btn-music-mode-host');
@@ -397,12 +413,12 @@
     if (isHostSpeakerMode) {
       loadYouTubeIframeAPI();
       syncHostSpeakerPlayback();
-      APP.showToast('🔊', 'Modo Altavoz Principal activado: este PC reproducirá y obedecerá los mandos de todos los móviles.');
+      if (!silent) APP.showToast('🔊', 'Modo Altavoz Principal activado: este PC reproducirá y obedecerá los mandos de todos los móviles.');
     } else {
       if (ytPlayer && ytPlayerReady) {
         try { ytPlayer.pauseVideo(); } catch (_) {}
       }
-      APP.showToast('📱', 'Modo Mando Remoto activado: añade y pasa canciones desde aquí sin sonar en tu dispositivo.');
+      if (!silent) APP.showToast('📱', 'Modo Mando Remoto activado: añade y pasa canciones desde aquí sin sonar en tu dispositivo.');
     }
   }
 
@@ -545,16 +561,17 @@
       }
     }
 
-    // Sync shared Spotify playlist URL if server has one
+    // Sync shared Spotify playlist URL locally ONLY (never push stale full appState back to server!)
     const st = APP.getState();
     if (typeof musicPartyState.spotifyPlaylistUrl === 'string' && musicPartyState.spotifyPlaylistUrl !== st.spotifyUrl) {
-      if (musicPartyState.spotifyPlaylistUrl || st.spotifyUrl) {
+      if (musicPartyState.spotifyPlaylistUrl) {
         st.spotifyUrl = musicPartyState.spotifyPlaylistUrl;
-        APP.saveState();
+        APP.saveState(true);
         APP.renderSpotifyPanel();
       }
     }
 
+    applyMusicAdminPermissions();
     syncHostSpeakerPlayback();
   }
 
@@ -739,21 +756,52 @@
         .catch(() => {});
     }
 
+    let lastSeenMusicActionId = null;
+
     try {
       const es = new EventSource('/api/music/events');
-      const onData = (ev) => {
+
+      // Full music state (initial load + real user actions)
+      es.addEventListener('state', (ev) => {
         try {
           const nextState = JSON.parse(ev.data);
-          const prevAction = musicPartyState.updatedAt;
+          const incomingActionId = Number(nextState.actionId || 0);
+          const isInitial = lastSeenMusicActionId === null;
+          const isNewRealAction = !isInitial && incomingActionId > lastSeenMusicActionId;
+          lastSeenMusicActionId = incomingActionId;
+
           musicPartyState = { ...musicPartyState, ...nextState };
           renderMusicParty();
-          if (prevAction && nextState.lastActionBy && nextState.lastActionText && nextState.updatedAt !== prevAction) {
+
+          if (isNewRealAction && nextState.lastActionBy && nextState.lastActionText) {
             APP.showToast('🎵', `${nextState.lastActionBy} ${nextState.lastActionText}`);
           }
         } catch (_) {}
-      };
-      es.addEventListener('state', onData);
-      es.addEventListener('clients', onData);
+      });
+
+      // Background metadata updates (e.g. YouTube videoId resolved) -> silent UI refresh, NO duplicate toast!
+      es.addEventListener('meta', (ev) => {
+        try {
+          const nextState = JSON.parse(ev.data);
+          musicPartyState = { ...musicPartyState, ...nextState };
+          renderMusicParty();
+        } catch (_) {}
+      });
+
+      // Client connect/disconnect count updates -> update badge ONLY, ZERO toasts & ZERO playback touch!
+      es.addEventListener('clients', (ev) => {
+        try {
+          const info = JSON.parse(ev.data);
+          if (typeof info.connectedClients === 'number') {
+            musicPartyState.connectedClients = info.connectedClients;
+            if (statusBadge) {
+              statusBadge.className = 'badge badge-emerald';
+              statusBadge.textContent = `🟢 Party en Vivo • ${info.connectedClients || 1} conectado${info.connectedClients === 1 ? '' : 's'}`;
+            }
+          }
+        } catch (_) {}
+      });
+
       es.onerror = () => {
         if (statusBadge) {
           statusBadge.className = 'badge badge-magenta';
@@ -854,10 +902,26 @@
     const toggleBtn = document.getElementById('btn-music-toggle-play');
     const clearBtn = document.getElementById('btn-music-clear-queue');
 
-    if (prevBtn) prevBtn.addEventListener('click', () => sendMusicControl('prev'));
-    if (nextBtn) nextBtn.addEventListener('click', () => sendMusicControl('next'));
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => {
+        const cur = musicPartyState.queue[musicPartyState.currentIndex];
+        sendMusicControl('prev', null, { expectedTrackId: cur ? cur.id : '' });
+      });
+    }
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        const cur = musicPartyState.queue[musicPartyState.currentIndex];
+        sendMusicControl('next', null, { expectedTrackId: cur ? cur.id : '' });
+      });
+    }
     if (toggleBtn) toggleBtn.addEventListener('click', () => sendMusicControl(musicPartyState.isPlaying ? 'pause' : 'play'));
-    if (clearBtn) clearBtn.addEventListener('click', () => sendMusicControl('clear'));
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        if (!APP.isAdminBisent || !APP.isAdminBisent()) return;
+        if (!window.confirm('¿Seguro que quieres vaciar toda la cola musical compartida?')) return;
+        sendMusicControl('clear');
+      });
+    }
 
     const copyLanBtn = document.getElementById('btn-copy-lan-url');
     if (copyLanBtn) {
@@ -955,16 +1019,20 @@
   }
 
   window.NYE_MUSIC_SINGSTAR = {
+    onUserChanged: () => {
+      applyMusicAdminPermissions();
+    },
     onStateReset: () => {
       selectedDuelSong = null;
       updateDuelArenaDisplay();
       renderDuelHistory();
-      if (IS_HTTP_SERVER) sendMusicControl('clear', 'Reinicio');
+      if (IS_HTTP_SERVER) sendMusicControl('clear', 'Bisent', { silent: true });
     }
   };
 
   // Boot
   bindEvents();
+  applyMusicAdminPermissions();
   updateDuelArenaDisplay();
   renderDuelHistory();
   checkSingStarStatus(false);

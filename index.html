@@ -140,13 +140,13 @@
               <div class="home-tile-sub">Horarios, paella, chuletón y reparto de puntos</div>
             </button>
 
-            <button type="button" class="home-tile tile-accent-magenta" data-nav-view="tragos">
+            <button type="button" class="home-tile" data-nav-view="invitados">
               <div class="home-tile-top">
-                <span class="home-tile-icon">🍻</span>
-                <span class="badge badge-magenta" id="home-badge-drinks">0 pendientes</span>
+                <span class="home-tile-icon">👑</span>
+                <span class="badge badge-muted" id="home-badge-vip">10 VIPs</span>
               </div>
-              <div class="home-tile-title">Tragos &amp; Puntos</div>
-              <div class="home-tile-sub">Envía tragos en vivo a cualquier amigo</div>
+              <div class="home-tile-title">Participantes</div>
+              <div class="home-tile-sub">Fichas de los 10, stats y pases dorados</div>
             </button>
 
             <button type="button" class="home-tile tile-accent-cyan" data-nav-view="cocteles">
@@ -158,12 +158,21 @@
               <div class="home-tile-sub">Edita tu cóctel, vota y mira los Óscar</div>
             </button>
 
+            <button type="button" class="home-tile tile-accent-magenta" data-nav-view="tragos">
+              <div class="home-tile-top">
+                <span class="home-tile-icon">🍻</span>
+                <span class="badge badge-magenta" id="home-badge-drinks">0 pendientes</span>
+              </div>
+              <div class="home-tile-title">Puntos &amp; Tragos</div>
+              <div class="home-tile-sub">Ranking de puntos y tragos en vivo</div>
+            </button>
+
             <button type="button" class="home-tile tile-accent-violet" data-nav-view="actividades">
               <div class="home-tile-top">
                 <span class="home-tile-icon">⚔️</span>
                 <span class="badge badge-violet" id="home-badge-karaoke">SingStar</span>
               </div>
-              <div class="home-tile-title">SingStar &amp; Karaoke</div>
+              <div class="home-tile-title">Karaoke &amp; SingStar</div>
               <div class="home-tile-sub">Duelos 1v1 con afinación y karaoke libre</div>
             </button>
 
@@ -185,21 +194,12 @@
               <div class="home-tile-sub">Muro en vivo con subida directa a Drive</div>
             </button>
 
-            <button type="button" class="home-tile" data-nav-view="invitados">
-              <div class="home-tile-top">
-                <span class="home-tile-icon">👑</span>
-                <span class="badge badge-muted" id="home-badge-vip">10 VIPs</span>
-              </div>
-              <div class="home-tile-title">Los 10 VIP</div>
-              <div class="home-tile-sub">Fichas del grupo, stats y pases dorados</div>
-            </button>
-
             <button type="button" class="home-tile" id="btn-tile-campanadas">
               <div class="home-tile-top">
                 <span class="home-tile-icon">🍇</span>
                 <span class="badge badge-gold">23:55</span>
               </div>
-              <div class="home-tile-title">12 Campanadas</div>
+              <div class="home-tile-title">Las 12 Uvas</div>
               <div class="home-tile-sub">Simulador con cuartos, campanas y uvas</div>
             </button>
           </div>
@@ -682,9 +682,9 @@
                 Activa <b>🔊 Altavoz Principal</b> solo en el ordenador conectado a los altavoces; en los móviles déjalo en <b>📱 Mando Remoto</b> para añadir y pasar temas.
               </span>
             </div>
-            <div class="karaoke-server-actions">
-              <button type="button" class="btn btn-gold btn-xs" id="btn-music-mode-host">🔊 Altavoz Principal (Este PC)</button>
-              <button type="button" class="btn btn-glass btn-xs" id="btn-music-mode-remote">📱 Mando Remoto (Móvil)</button>
+            <div class="karaoke-server-actions" id="music-speaker-controls" style="display:none;">
+              <button type="button" class="btn btn-glass btn-xs" id="btn-music-mode-host">🔊 Altavoz Principal (Solo Bisent)</button>
+              <button type="button" class="btn btn-cyan btn-xs" id="btn-music-mode-remote">📱 Mando Remoto</button>
             </div>
           </div>
 
@@ -695,7 +695,7 @@
                 <span>🎛️ Reproductor Party &amp; Cola Compartida</span>
                 <div style="display:flex; gap:6px; align-items:center;">
                   <span class="badge badge-gold" id="music-queue-count">0 temas</span>
-                  <button type="button" class="btn btn-glass btn-xs" id="btn-music-clear-queue" title="Vaciar cola compartida">🧹</button>
+                  <button type="button" class="btn btn-glass btn-xs" id="btn-music-clear-queue" style="display:none;" title="Solo Bisent: vaciar cola compartida">🧹</button>
                 </div>
               </div>
 
