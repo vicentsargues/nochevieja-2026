@@ -5,6 +5,7 @@ karaoke-songs/
 
 # Fotos subidas en ejecución y estados runtime/privados
 fotos-nochevieja/
+party-app-state.json
 party-music-state.json
 party-photos-state.json
 .env

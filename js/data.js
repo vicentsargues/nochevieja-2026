@@ -3,7 +3,7 @@
    ========================================================= */
 
 window.NYE_DEFAULT_DATA = {
-  version: '4.2',
+  version: '5.0',
   isBlankMode: false,
   spotifyUrl: '',
   karaokeServerUrl: 'http://localhost:5555',
@@ -289,9 +289,9 @@ window.NYE_DEFAULT_DATA = {
     {
       id: 'plan-8',
       time: '22:45',
-      emoji: '📸',
-      title: 'Cena de Picoteo, Fotos & Cápsula del Tiempo 2027',
-      desc: 'Picoteo estratégico para sobrevivir a los cócteles y a los tragos comprados con puntos, foto grupal épica y predicciones para 2027.',
+      emoji: '🥩',
+      title: 'Cena de Chuletón & Fotos del Grupo',
+      desc: '¡Chuletón legendario para reponer fuerzas tras los cócteles y los tragos comprados con puntos, brindis y foto grupal épica antes de las campanadas!',
       category: 'comida',
       host: 'Todos (bajo órdenes de Lucía)',
       status: 'pending',
@@ -556,7 +556,7 @@ window.NYE_BUILD_BLANK_DATA = function (preserveSettings) {
   const base = JSON.parse(JSON.stringify(window.NYE_DEFAULT_DATA));
   const prev = preserveSettings || {};
 
-  base.version = '4.2';
+  base.version = '5.0';
   base.isBlankMode = true;
   base.spotifyUrl = typeof prev.spotifyUrl === 'string' ? prev.spotifyUrl : '';
   base.karaokeServerUrl = typeof prev.karaokeServerUrl === 'string' && prev.karaokeServerUrl.trim()

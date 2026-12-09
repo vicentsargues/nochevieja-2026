@@ -18,12 +18,16 @@ const SINGSTAR_INDEX_PATHS = [
   path.join(ROOT_DIR, 'singstar-local', 'public', 'songs', 'index.json'),
   path.join(ROOT_DIR, 'data', 'singstar-catalog.json')
 ];
+const APP_STATE_FILE = path.join(ROOT_DIR, 'party-app-state.json');
 const MUSIC_STATE_FILE = path.join(ROOT_DIR, 'party-music-state.json');
 const PHOTOS_STATE_FILE = path.join(ROOT_DIR, 'party-photos-state.json');
 const PHOTOS_DIR = path.join(ROOT_DIR, 'fotos-nochevieja');
 const YTDLP_EXE = path.join(ROOT_DIR, 'karaoke-local', '.venv', 'Scripts', 'yt-dlp.exe');
 const DEFAULT_DRIVE_FOLDER_URL = process.env.DRIVE_FOLDER_URL || 'https://drive.google.com/drive/folders/1Ai3rBVMgl2M7oKG50gfbzPRKqSjr9RIb';
 const DEFAULT_DRIVE_WEBHOOK_URL = process.env.DRIVE_WEBHOOK_URL || '';
+const UPSTASH_URL = (process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
+const UPSTASH_TOKEN = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
+const UPSTASH_KEY = 'nochevieja_2026_db_v5';
 
 if (!fs.existsSync(PHOTOS_DIR)) {
   fs.mkdirSync(PHOTOS_DIR, { recursive: true });
@@ -134,6 +138,7 @@ function saveMusicState() {
   try {
     fs.writeFileSync(MUSIC_STATE_FILE, JSON.stringify(musicState, null, 2), 'utf-8');
   } catch (_) {}
+  scheduleCloudDbSave();
 }
 
 function broadcastMusicState(eventType = 'state') {
@@ -223,13 +228,30 @@ function defaultPhotosState() {
   };
 }
 
+function hydratePhotoUrls(photos) {
+  return (Array.isArray(photos) ? photos : []).filter((p) => {
+    if (!p) return false;
+    const localExists = p.filename && fs.existsSync(path.join(PHOTOS_DIR, p.filename));
+    if (localExists) {
+      p.url = `/fotos-nochevieja/${encodeURIComponent(p.filename)}`;
+      return true;
+    }
+    if (p.driveFileId) {
+      p.url = `https://drive.google.com/thumbnail?id=${encodeURIComponent(p.driveFileId)}&sz=w1200`;
+      p.driveStatus = 'synced';
+      return true;
+    }
+    return false;
+  });
+}
+
 function loadPhotosState() {
   try {
     if (fs.existsSync(PHOTOS_STATE_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(PHOTOS_STATE_FILE, 'utf-8'));
       if (parsed && Array.isArray(parsed.photos)) {
         const merged = { ...defaultPhotosState(), ...parsed };
-        merged.photos = merged.photos.filter((p) => p && p.filename && fs.existsSync(path.join(PHOTOS_DIR, p.filename)));
+        merged.photos = hydratePhotoUrls(merged.photos);
         if (!merged.driveFolderUrl && DEFAULT_DRIVE_FOLDER_URL) merged.driveFolderUrl = DEFAULT_DRIVE_FOLDER_URL;
         if (!merged.driveWebhookUrl && DEFAULT_DRIVE_WEBHOOK_URL) merged.driveWebhookUrl = DEFAULT_DRIVE_WEBHOOK_URL;
         return merged;
@@ -246,6 +268,187 @@ function savePhotosState() {
   try {
     fs.writeFileSync(PHOTOS_STATE_FILE, JSON.stringify(photosState, null, 2), 'utf-8');
   } catch (_) {}
+  scheduleCloudDbSave();
+}
+
+/* ---------- Shared Real-Time App State (Points, Drinks, Cocktails, Duels, Schedule) ---------- */
+function loadAppStateLocal() {
+  try {
+    if (fs.existsSync(APP_STATE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(APP_STATE_FILE, 'utf-8'));
+      if (parsed && Array.isArray(parsed.guests) && Array.isArray(parsed.schedule)) {
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+let sharedAppState = loadAppStateLocal();
+let sharedAppRevision = Date.now();
+const appSseClients = new Set();
+
+function saveAppStateLocal() {
+  if (!sharedAppState) return;
+  try {
+    fs.writeFileSync(APP_STATE_FILE, JSON.stringify(sharedAppState, null, 2), 'utf-8');
+  } catch (_) {}
+  scheduleCloudDbSave();
+}
+
+function broadcastAppState(originClientId = '') {
+  sharedAppRevision = Date.now();
+  saveAppStateLocal();
+  const payload = JSON.stringify({
+    state: sharedAppState,
+    revision: sharedAppRevision,
+    originClientId,
+    connectedClients: appSseClients.size
+  });
+  for (const res of appSseClients) {
+    try {
+      res.write(`event: app\ndata: ${payload}\n\n`);
+    } catch (_) {
+      appSseClients.delete(res);
+    }
+  }
+}
+
+/* ---------- Cloud Mini-DB Persistence (Upstash Redis OR Google Drive JSON) ---------- */
+let cloudDbMode = 'local-file';
+let cloudDbLastSavedAt = null;
+let cloudDbSaveTimer = null;
+
+function getActiveDriveWebhook() {
+  return (photosState.driveWebhookUrl || DEFAULT_DRIVE_WEBHOOK_URL || '').trim();
+}
+
+function scheduleCloudDbSave() {
+  clearTimeout(cloudDbSaveTimer);
+  cloudDbSaveTimer = setTimeout(() => {
+    saveCloudDbNow().catch(() => {});
+  }, 1600);
+}
+
+async function saveCloudDbNow() {
+  const snapshot = {
+    savedAt: Date.now(),
+    appState: sharedAppState,
+    musicState: {
+      queue: musicState.queue,
+      currentIndex: musicState.currentIndex,
+      isPlaying: false,
+      spotifyPlaylistUrl: musicState.spotifyPlaylistUrl || ''
+    },
+    photosState: {
+      photos: photosState.photos,
+      driveFolderUrl: photosState.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL
+    }
+  };
+
+  if (UPSTASH_URL && UPSTASH_TOKEN) {
+    try {
+      const resp = await fetch(`${UPSTASH_URL}/set/${encodeURIComponent(UPSTASH_KEY)}`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${UPSTASH_TOKEN}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(snapshot)
+      });
+      if (resp.ok) {
+        cloudDbMode = 'upstash-redis';
+        cloudDbLastSavedAt = new Date().toISOString();
+        return;
+      }
+    } catch (err) {
+      console.warn('[CloudDB Upstash] Error guardando:', err.message);
+    }
+  }
+
+  const webhook = getActiveDriveWebhook();
+  if (webhook) {
+    try {
+      const resp = await fetch(webhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        redirect: 'follow',
+        body: JSON.stringify({ action: 'save_db', db: snapshot })
+      });
+      const txt = await resp.text();
+      let parsed = null;
+      try { parsed = JSON.parse(txt); } catch (_) {}
+      if (resp.ok && parsed && parsed.ok) {
+        cloudDbMode = 'google-drive-json';
+        cloudDbLastSavedAt = new Date().toISOString();
+      }
+    } catch (err) {
+      console.warn('[CloudDB Drive] Error guardando:', err.message);
+    }
+  }
+}
+
+async function loadCloudDbOnStartup() {
+  let db = null;
+
+  if (UPSTASH_URL && UPSTASH_TOKEN) {
+    try {
+      const resp = await fetch(`${UPSTASH_URL}/get/${encodeURIComponent(UPSTASH_KEY)}`, {
+        headers: { Authorization: `Bearer ${UPSTASH_TOKEN}` }
+      });
+      if (resp.ok) {
+        const json = await resp.json();
+        if (json && json.result) {
+          db = typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+          cloudDbMode = 'upstash-redis';
+        }
+      }
+    } catch (err) {
+      console.warn('[CloudDB Upstash] Error cargando:', err.message);
+    }
+  }
+
+  if (!db) {
+    const webhook = getActiveDriveWebhook();
+    if (webhook) {
+      try {
+        const sep = webhook.includes('?') ? '&' : '?';
+        const resp = await fetch(`${webhook}${sep}action=load_db`, { redirect: 'follow' });
+        const txt = await resp.text();
+        let json = null;
+        try { json = JSON.parse(txt); } catch (_) {}
+        if (resp.ok && json && json.ok) {
+          cloudDbMode = 'google-drive-json';
+          if (json.db && typeof json.db === 'object') {
+            db = json.db;
+          }
+        }
+      } catch (err) {
+        console.warn('[CloudDB Drive] Error cargando (usa el script actualizado en DRIVE_APPS_SCRIPT.gs):', err.message);
+      }
+    }
+  }
+
+  if (!db) return;
+
+  if (db.appState && Array.isArray(db.appState.guests) && Array.isArray(db.appState.schedule) && !sharedAppState) {
+    sharedAppState = db.appState;
+    try { fs.writeFileSync(APP_STATE_FILE, JSON.stringify(sharedAppState, null, 2), 'utf-8'); } catch (_) {}
+    console.log(`[CloudDB] Estado compartido restaurado desde ${cloudDbMode}`);
+  }
+
+  if (db.musicState && Array.isArray(db.musicState.queue) && musicState.queue.length === 0) {
+    musicState.queue = db.musicState.queue;
+    musicState.currentIndex = Number(db.musicState.currentIndex || 0);
+    if (db.musicState.spotifyPlaylistUrl) musicState.spotifyPlaylistUrl = db.musicState.spotifyPlaylistUrl;
+  }
+
+  if (db.photosState && Array.isArray(db.photosState.photos) && photosState.photos.length === 0) {
+    photosState.photos = hydratePhotoUrls(db.photosState.photos);
+    if (db.photosState.driveFolderUrl && !photosState.driveFolderUrl) {
+      photosState.driveFolderUrl = db.photosState.driveFolderUrl;
+    }
+  }
 }
 
 function getPublicPhotosPayload() {
@@ -341,6 +544,7 @@ async function uploadPhotoToDriveWebhook(photo) {
 
     if (resp.ok && json && json.ok) {
       photo.driveStatus = 'synced';
+      photo.driveFileId = json.fileId || '';
       photo.driveUrl = json.driveUrl || '';
       photo.driveError = '';
     } else if (resp.ok && !json) {
@@ -791,6 +995,72 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  /* ---- API: Shared App State (Points, Drinks, Cocktails, Schedule, Duels) ---- */
+  if (pathname === '/api/app/state' && req.method === 'GET') {
+    sendJson(res, 200, {
+      state: sharedAppState,
+      revision: sharedAppRevision,
+      connectedClients: appSseClients.size,
+      dbMode: cloudDbMode,
+      lastSavedAt: cloudDbLastSavedAt
+    });
+    return;
+  }
+
+  if (pathname === '/api/app/events' && req.method === 'GET') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      'Connection': 'keep-alive',
+      'Access-Control-Allow-Origin': '*'
+    });
+    appSseClients.add(res);
+    res.write(`event: app\ndata: ${JSON.stringify({
+      state: sharedAppState,
+      revision: sharedAppRevision,
+      originClientId: 'server-init',
+      connectedClients: appSseClients.size
+    })}\n\n`);
+
+    const keepAlive = setInterval(() => {
+      try { res.write(': ping\n\n'); } catch (_) { clearInterval(keepAlive); }
+    }, 20000);
+
+    req.on('close', () => {
+      clearInterval(keepAlive);
+      appSseClients.delete(res);
+    });
+    return;
+  }
+
+  if (pathname === '/api/app/state' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req, 5e6);
+      const nextState = body && body.state;
+      if (!nextState || !Array.isArray(nextState.guests) || !Array.isArray(nextState.schedule)) {
+        sendJson(res, 400, { error: 'Estado inválido' });
+        return;
+      }
+      sharedAppState = nextState;
+      broadcastAppState(String(body.clientId || ''));
+      sendJson(res, 200, { ok: true, revision: sharedAppRevision, dbMode: cloudDbMode });
+    } catch (e) {
+      sendJson(res, 400, { error: e.message });
+    }
+    return;
+  }
+
+  if (pathname === '/api/db/status' && req.method === 'GET') {
+    sendJson(res, 200, {
+      ok: true,
+      dbMode: cloudDbMode,
+      hasSharedState: Boolean(sharedAppState),
+      connectedAppClients: appSseClients.size,
+      lastSavedAt: cloudDbLastSavedAt
+    });
+    return;
+  }
+
   /* ---- Static File Serving ---- */
   let safePath = decodeURIComponent(pathname);
   if (safePath === '/' || safePath === '') safePath = '/index.html';
@@ -824,12 +1094,14 @@ const server = http.createServer(async (req, res) => {
 });
 
 loadSingStarCatalog();
-
-server.listen(PORT, '0.0.0.0', () => {
-  const lanIp = getLanIp();
-  console.log('============================================================');
-  console.log('  NOCHEVIEJA 2026 -> 2027 • SERVIDOR PARTY EN MARCHA');
-  console.log(`  PC Local:  http://localhost:${PORT}`);
-  console.log(`  Móviles:   http://${lanIp}:${PORT}`);
-  console.log('============================================================');
+loadCloudDbOnStartup().finally(() => {
+  server.listen(PORT, '0.0.0.0', () => {
+    const lanIp = getLanIp();
+    console.log('============================================================');
+    console.log('  NOCHEVIEJA 2026 -> 2027 • SERVIDOR PARTY EN MARCHA');
+    console.log(`  PC Local:  http://localhost:${PORT}`);
+    console.log(`  Móviles:   http://${lanIp}:${PORT}`);
+    console.log(`  Persistencia DB: ${cloudDbMode}`);
+    console.log('============================================================');
+  });
 });

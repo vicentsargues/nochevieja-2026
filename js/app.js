@@ -6,6 +6,8 @@
   const STORAGE_KEY = 'nye_2026_operacion_paella_v4';
   const LEGACY_KEYS = ['nye_2026_operacion_paella_v3', 'nye_2026_operacion_paella_v2'];
   const USER_CACHE_KEY = 'nye_2026_current_user_v2';
+  const IS_HTTP_SERVER = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+  const CLIENT_ID = 'cli-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -23,7 +25,7 @@
   function normalizeState(parsed, isLegacy) {
     if (!parsed || !Array.isArray(parsed.guests) || !Array.isArray(parsed.schedule)) return null;
     const prevVersion = parsed.version || '2.0';
-    parsed.version = '4.2';
+    parsed.version = '5.0';
     if (typeof parsed.spotifyUrl !== 'string') parsed.spotifyUrl = '';
     if (typeof parsed.karaokeServerUrl !== 'string' || !parsed.karaokeServerUrl.trim()) {
       parsed.karaokeServerUrl = 'http://localhost:5555';
@@ -41,8 +43,8 @@
       }
     });
 
-    // Migrate old schedule hours/items to v4.2 while preserving completion status & custom plans
-    if (isLegacy || prevVersion !== '4.2') {
+    // Migrate old schedule hours/items to v5.0 (incl. Cena de Chuletón) while preserving completion status & custom plans
+    if (isLegacy || prevVersion !== '5.0') {
       const statusMap = {};
       parsed.schedule.forEach((p) => { statusMap[p.id] = p; });
       const customPlans = parsed.schedule.filter((p) => p.custom);
@@ -172,9 +174,72 @@
     renderKaraoke();
   }
 
-  function saveState() {
+  let lastSyncedRevision = 0;
+
+  function saveState(skipServerPush = false) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_) {}
+
+    if (!skipServerPush && IS_HTTP_SERVER) {
+      fetch('/api/app/state', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state, clientId: CLIENT_ID })
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d && d.revision) lastSyncedRevision = d.revision;
+        })
+        .catch(() => {});
+    }
+  }
+
+  function applyRemoteState(remoteRaw, revision, originClientId) {
+    if (!remoteRaw) return;
+    if (originClientId && originClientId === CLIENT_ID) return;
+    if (revision && revision <= lastSyncedRevision) return;
+    lastSyncedRevision = revision || Date.now();
+
+    const prevMyPendingIds = new Set(
+      currentUserId ? getPendingDrinksFor(currentUserId).map((d) => d.id) : []
+    );
+
+    const normalized = normalizeState(clone(remoteRaw), false);
+    if (!normalized) return;
+
+    state = normalized;
+    saveState(true);
+    renderAll();
+
+    // Check if current user just received a BRAND NEW drink from another phone!
+    if (currentUserId && originClientId !== 'server-init') {
+      const nowPending = getPendingDrinksFor(currentUserId);
+      const brandNew = nowPending.find((d) => !prevMyPendingIds.has(d.id));
+      if (brandNew) {
+        const sender = getGuestById(brandNew.fromGuestId);
+        if (window.NYE_FX) window.NYE_FX.confettiPop();
+        showToast('🚨', `¡${sender.name} te acaba de mandar "${brandNew.drinkName}"!`);
+        openPendingDrinksPopup(currentUserId, true);
+      }
+    }
+  }
+
+  function connectSharedAppSync() {
+    if (!IS_HTTP_SERVER) return;
+    try {
+      const es = new EventSource('/api/app/events');
+      es.addEventListener('app', (ev) => {
+        try {
+          const payload = JSON.parse(ev.data);
+          if (payload && payload.state) {
+            applyRemoteState(payload.state, payload.revision, payload.originClientId);
+          } else if (payload && payload.state === null) {
+            // Server has no shared state yet -> seed server with current state
+            saveState(false);
+          }
+        } catch (_) {}
+      });
     } catch (_) {}
   }
 
@@ -2495,6 +2560,7 @@
   updateCountdown();
   setInterval(updateCountdown, 1000);
   checkKaraokeServerStatus(false);
+  connectSharedAppSync();
   const rouletteCanvasEl = document.getElementById('roulette-canvas');
   if (rouletteCanvasEl && window.NYE_ROULETTE) {
     window.NYE_ROULETTE.init(rouletteCanvasEl, state.rouletteChallenges);
