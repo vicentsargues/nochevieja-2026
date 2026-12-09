@@ -509,16 +509,12 @@
      ========================================================= */
   function updateCountdown() {
     const now = new Date();
-    const targetDate = countdownTarget === 'paella'
-      ? new Date('2026-12-31T14:00:00')
-      : new Date('2027-01-01T00:00:00');
+    const targetDate = new Date('2027-01-01T00:00:00');
 
     const diff = targetDate.getTime() - now.getTime();
     const labelEl = document.getElementById('countdown-label');
     if (labelEl) {
-      labelEl.textContent = countdownTarget === 'paella'
-        ? 'Cuenta atrás para el primer plato de paella de Koki (31 Dic • 14:00)'
-        : 'Cuenta atrás para las 12 Campanadas y el Año Nuevo 2027 (00:00)';
+      labelEl.textContent = '🍇 Cuenta atrás para las 12 Uvas • Año Nuevo 2027';
     }
 
     if (diff <= 0) {
@@ -527,9 +523,7 @@
       document.getElementById('cd-mins').textContent = '00';
       document.getElementById('cd-secs').textContent = '00';
       if (labelEl) {
-        labelEl.textContent = countdownTarget === 'paella'
-          ? '🥘 ¡YA ES HORA DE LA PAELLA DE KOKI!'
-          : '🥂 ¡FELIZ AÑO NUEVO 2027!';
+        labelEl.textContent = '🥂 ¡FELIZ AÑO NUEVO 2027!';
       }
       return;
     }
