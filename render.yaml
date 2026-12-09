@@ -12,3 +12,7 @@ services:
         value: https://drive.google.com/drive/folders/1Ai3rBVMgl2M7oKG50gfbzPRKqSjr9RIb
       - key: DRIVE_WEBHOOK_URL
         sync: false
+      - key: SPOTIFY_CLIENT_ID
+        sync: false
+      - key: SPOTIFY_CLIENT_SECRET
+        sync: false

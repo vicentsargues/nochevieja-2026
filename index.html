@@ -701,12 +701,16 @@
 
               <!-- Add song search bar -->
               <form id="form-music-search" class="karaoke-search-box" style="margin-top:16px;">
+                <div class="music-search-mode-bar" id="music-search-mode-bar">
+                  <button type="button" class="btn btn-gold btn-xs" data-music-search-source="auto">🎵 Canciones (Top Hits)</button>
+                  <button type="button" class="btn btn-glass btn-xs" data-music-search-source="youtube">▶️ YouTube Directo (Remixes / Todo)</button>
+                </div>
                 <div class="karaoke-search-row">
-                  <input class="input" id="music-search-input" type="search" placeholder="🔍 Buscar canción para añadir a la cola Party o abrir en Spotify..." autocomplete="off" />
+                  <input class="input" id="music-search-input" type="search" placeholder="🔍 Busca canción, artista, remix o pega enlace de YouTube..." autocomplete="off" />
                   <button type="submit" class="btn btn-cyan btn-sm">🔍 Buscar</button>
                 </div>
                 <div class="karaoke-search-hint">
-                  Al añadir un tema se sincroniza al instante en todos los móviles y resuelve el audio completo automáticamente para el PC principal.
+                  Búsqueda rápida por popularidad real (o cambia a <b>YouTube Directo</b> para cualquier remix, sesión o enlace con reproducción instantánea).
                 </div>
               </form>
 

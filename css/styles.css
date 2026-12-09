@@ -3088,6 +3088,13 @@ input[type="range"] {
   }
 }
 
+.music-search-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
 @media (max-width: 1280px) {
   .nav-link {
     font-size: 0.76rem;

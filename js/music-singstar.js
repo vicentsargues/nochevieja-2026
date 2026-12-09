@@ -334,6 +334,8 @@
   let isHostSpeakerMode = false;
   let lanShareUrl = '';
   let musicSearchQuery = '';
+  let musicSearchSource = 'auto';
+  let musicSearchUsedEngine = '';
   let musicSearchResults = [];
   let musicSearchLoading = false;
   let musicSearchTimer = null;
@@ -650,19 +652,35 @@
 
     musicSearchLoading = true;
     box.style.display = 'flex';
-    box.innerHTML = `<div style="font-size:0.84rem; color:var(--cyan-400); padding:6px;">⏳ Buscando "${APP.esc(q)}"...</div>`;
+    const modeLabel = musicSearchSource === 'youtube' ? 'YouTube' : 'catálogo musical';
+    box.innerHTML = `<div style="font-size:0.84rem; color:var(--cyan-400); padding:6px;">⏳ Buscando "${APP.esc(q)}" en ${modeLabel}...</div>`;
 
     try {
-      const resp = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=8&country=ES`);
-      const data = await resp.json();
-      if (seq !== musicSearchSeq) return;
-      musicSearchResults = (data.results || []).map((item) => ({
-        title: item.trackName || q,
-        artist: item.artistName || 'Artista',
-        artwork: item.artworkUrl100 || '',
-        previewUrl: item.previewUrl || '',
-        duration: APP.formatDurationMs(item.trackTimeMillis)
-      }));
+      if (IS_HTTP_SERVER) {
+        const params = new URLSearchParams({
+          q,
+          source: musicSearchSource,
+          limit: '10'
+        });
+        const resp = await fetch(`/api/music/search?${params.toString()}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (seq !== musicSearchSeq) return;
+        musicSearchUsedEngine = data.source || musicSearchSource;
+        musicSearchResults = Array.isArray(data.results) ? data.results : [];
+      } else {
+        const resp = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=8&country=ES`);
+        const data = await resp.json();
+        if (seq !== musicSearchSeq) return;
+        musicSearchUsedEngine = 'itunes';
+        musicSearchResults = (data.results || []).map((item) => ({
+          title: item.trackName || q,
+          artist: item.artistName || 'Artista',
+          artwork: item.artworkUrl100 || '',
+          previewUrl: item.previewUrl || '',
+          duration: APP.formatDurationMs(item.trackTimeMillis)
+        }));
+      }
       musicSearchLoading = false;
       renderMusicSearchResults();
     } catch (_) {
@@ -682,24 +700,31 @@
     }
 
     box.style.display = 'flex';
+    const engineLabel = musicSearchUsedEngine === 'spotify'
+      ? '💚 Resultados de Spotify Oficial'
+      : musicSearchUsedEngine === 'youtube'
+        ? '▶️ Resultados de YouTube Directo • Audio instantáneo'
+        : '⚡ Resultados Top Hits (Catálogo Rápido)';
+
     let html = `<div style="font-size:0.74rem; font-weight:800; color:var(--gold-300); text-transform:uppercase; letter-spacing:0.06em;">
-      🎶 Resultados para la Cola Party &amp; Spotify
+      ${engineLabel} (${musicSearchResults.length})
     </div>`;
 
     if (musicSearchResults.length) {
       html += musicSearchResults.map((m, idx) => {
-        const spUrl = APP.buildSpotifySearchUrl(m.title, m.artist);
+        const spUrl = m.spotifyUrl || APP.buildSpotifySearchUrl(m.title, m.artist);
+        const instantTag = m.youtubeId ? ' • <span style="color:#6ee7b7; font-weight:700;">⚡ Instantáneo</span>' : '';
         return `
           <div class="api-track-row">
             <div class="api-track-main">
               ${m.artwork ? `<img class="api-track-art" src="${APP.esc(m.artwork)}" alt="${APP.esc(m.title)}" loading="lazy" />` : `<div class="api-track-art-placeholder">🎵</div>`}
               <div style="min-width:0; flex:1;">
-                <a class="api-track-title" href="${APP.esc(spUrl)}" target="_blank" rel="noopener" title="Abrir directamente en Spotify">${APP.esc(m.title)}</a>
-                <div class="api-track-sub">${APP.esc(m.artist)}${m.duration ? ` • ${APP.esc(m.duration)}` : ''}</div>
+                <a class="api-track-title" href="${APP.esc(spUrl)}" target="_blank" rel="noopener" title="Abrir en Spotify">${APP.esc(m.title)}</a>
+                <div class="api-track-sub">${APP.esc(m.artist)}${m.duration ? ` • ${APP.esc(m.duration)}` : ''}${instantTag}</div>
               </div>
             </div>
             <div class="api-track-actions">
-              <button type="button" class="btn btn-gold btn-xs" data-music-add-idx="${idx}">+ A la Cola Party</button>
+              <button type="button" class="btn btn-gold btn-xs" data-music-add-idx="${idx}">+ A la Cola</button>
               <a class="btn btn-spotify btn-xs" href="${APP.esc(spUrl)}" target="_blank" rel="noopener">💚 Spotify</a>
             </div>
           </div>
@@ -707,11 +732,15 @@
       }).join('');
     } else {
       const spUrl = APP.buildSpotifySearchUrl(musicSearchQuery.trim(), '');
+      const switchHint = musicSearchSource !== 'youtube'
+        ? `<button type="button" class="btn btn-youtube btn-xs" data-music-try-youtube="1">▶️ Probar en YouTube</button>`
+        : '';
       html += `
         <div class="api-track-row">
-          <span style="font-size:0.84rem; color:var(--text-secondary);">Añadir manualmente "${APP.esc(musicSearchQuery.trim())}":</span>
+          <span style="font-size:0.84rem; color:var(--text-secondary);">Sin resultados exactos para "${APP.esc(musicSearchQuery.trim())}":</span>
           <div class="api-track-actions">
-            <button type="button" class="btn btn-gold btn-xs" data-music-add-manual="${APP.esc(musicSearchQuery.trim())}">+ A la Cola Party</button>
+            ${switchHint}
+            <button type="button" class="btn btn-gold btn-xs" data-music-add-manual="${APP.esc(musicSearchQuery.trim())}">+ Añadir manual</button>
             <a class="btn btn-spotify btn-xs" href="${APP.esc(spUrl)}" target="_blank" rel="noopener">💚 Spotify</a>
           </div>
         </div>
@@ -940,6 +969,24 @@
     // Music Party Search
     const mSearchInput = document.getElementById('music-search-input');
     const mSearchForm = document.getElementById('form-music-search');
+    const setMusicSearchSource = (nextSource) => {
+      musicSearchSource = nextSource === 'youtube' ? 'youtube' : 'auto';
+      document.querySelectorAll('[data-music-search-source]').forEach((btn) => {
+        const isActive = btn.dataset.musicSearchSource === musicSearchSource;
+        btn.className = isActive
+          ? (musicSearchSource === 'youtube' ? 'btn btn-youtube btn-xs' : 'btn btn-gold btn-xs')
+          : 'btn btn-glass btn-xs';
+      });
+      if (mSearchInput && mSearchInput.value.trim().length >= 2) {
+        musicSearchQuery = mSearchInput.value;
+        searchMusicTracksAPI(musicSearchQuery);
+      }
+    };
+
+    document.querySelectorAll('[data-music-search-source]').forEach((btn) => {
+      btn.addEventListener('click', () => setMusicSearchSource(btn.dataset.musicSearchSource));
+    });
+
     if (mSearchInput) {
       mSearchInput.addEventListener('input', () => {
         musicSearchQuery = mSearchInput.value;
@@ -948,7 +995,7 @@
           searchMusicTracksAPI('');
           return;
         }
-        musicSearchTimer = setTimeout(() => searchMusicTracksAPI(musicSearchQuery), 320);
+        musicSearchTimer = setTimeout(() => searchMusicTracksAPI(musicSearchQuery), 220);
       });
     }
     if (mSearchForm) {
@@ -962,6 +1009,11 @@
     const mResultsBox = document.getElementById('music-search-results');
     if (mResultsBox) {
       mResultsBox.addEventListener('click', (e) => {
+        const tryYtBtn = e.target.closest('[data-music-try-youtube]');
+        if (tryYtBtn) {
+          setMusicSearchSource('youtube');
+          return;
+        }
         const addIdxBtn = e.target.closest('[data-music-add-idx]');
         if (addIdxBtn) {
           const item = musicSearchResults[Number(addIdxBtn.dataset.musicAddIdx)];

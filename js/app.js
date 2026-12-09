@@ -1216,22 +1216,43 @@
     renderKaraokeCatalogMatches();
 
     try {
-      const endpoint = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=10&country=ES`;
-      const resp = await fetch(endpoint);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      if (reqId !== searchRequestSeq) return;
+      const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+      if (isHttp) {
+        const resp = await fetch(`/api/music/search?q=${encodeURIComponent(q)}&source=auto&limit=10`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (reqId !== searchRequestSeq) return;
 
-      const results = Array.isArray(data.results) ? data.results : [];
-      apiSearchResults = results.map((item) => ({
-        song: item.trackName || q,
-        artist: item.artistName || 'Artista desconocido',
-        album: item.collectionName || '',
-        genre: item.primaryGenreName || 'Música',
-        artwork: item.artworkUrl100 || item.artworkUrl60 || '',
-        previewUrl: item.previewUrl || '',
-        duration: formatDurationMs(item.trackTimeMillis)
-      }));
+        const results = Array.isArray(data.results) ? data.results : [];
+        apiSearchResults = results.map((item) => ({
+          song: item.title || q,
+          artist: item.artist || 'Artista',
+          album: item.album || '',
+          genre: item.source === 'spotify' ? 'Spotify' : (item.source === 'youtube' ? 'YouTube' : 'Top Hits'),
+          artwork: item.artwork || '',
+          previewUrl: item.previewUrl || '',
+          spotifyUrl: item.spotifyUrl || '',
+          duration: item.duration || ''
+        }));
+      } else {
+        const endpoint = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&entity=song&limit=10&country=ES`;
+        const resp = await fetch(endpoint);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (reqId !== searchRequestSeq) return;
+
+        const results = Array.isArray(data.results) ? data.results : [];
+        apiSearchResults = results.map((item) => ({
+          song: item.trackName || q,
+          artist: item.artistName || 'Artista desconocido',
+          album: item.collectionName || '',
+          genre: item.primaryGenreName || 'Música',
+          artwork: item.artworkUrl100 || item.artworkUrl60 || '',
+          previewUrl: item.previewUrl || '',
+          spotifyUrl: '',
+          duration: formatDurationMs(item.trackTimeMillis)
+        }));
+      }
       apiSearchSource = 'api';
       apiSearchLoading = false;
       renderKaraokeCatalogMatches();
@@ -1305,7 +1326,7 @@
       html += apiSearchResults.map((m) => {
         const localUrl = buildLocalKaraokeUrl(m.song, m.artist);
         const ytUrl = buildYouTubeKaraokeUrl(m.song, m.artist);
-        const spUrl = buildSpotifySearchUrl(m.song, m.artist);
+        const spUrl = m.spotifyUrl || buildSpotifySearchUrl(m.song, m.artist);
         const isPlaying = Boolean(m.previewUrl && currentPreviewUrl === m.previewUrl);
 
         return `
@@ -2268,7 +2289,7 @@
       } else {
         apiSearchLoading = true;
         renderKaraokeCatalogMatches();
-        searchDebounceTimer = setTimeout(() => searchSongsAPI(q), 340);
+        searchDebounceTimer = setTimeout(() => searchSongsAPI(q), 220);
       }
     };
 

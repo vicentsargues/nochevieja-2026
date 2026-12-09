@@ -28,6 +28,8 @@ const DEFAULT_DRIVE_WEBHOOK_URL = process.env.DRIVE_WEBHOOK_URL || '';
 const UPSTASH_URL = (process.env.UPSTASH_REDIS_REST_URL || '').trim().replace(/\/+$/, '');
 const UPSTASH_TOKEN = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
 const UPSTASH_KEY = 'nochevieja_2026_db_v5';
+const SPOTIFY_CLIENT_ID = (process.env.SPOTIFY_CLIENT_ID || '').trim();
+const SPOTIFY_CLIENT_SECRET = (process.env.SPOTIFY_CLIENT_SECRET || '').trim();
 
 if (!fs.existsSync(PHOTOS_DIR)) {
   fs.mkdirSync(PHOTOS_DIR, { recursive: true });
@@ -172,7 +174,286 @@ function broadcastMusicState(eventType = 'state', isUserAction = true) {
   }
 }
 
-/* ---------- YouTube Video ID Resolver via local yt-dlp ---------- */
+/* ---------- Fast Multi-Engine Music Search (Spotify Official + Deezer + YouTube) ---------- */
+const MUSIC_SEARCH_CACHE = new Map();
+const MUSIC_SEARCH_CACHE_TTL_MS = 15 * 60 * 1000;
+let spotifyTokenCache = { accessToken: '', expiresAt: 0 };
+
+function formatDurationMsServer(ms) {
+  const n = Number(ms || 0);
+  if (!n || n <= 0) return '';
+  const totalSec = Math.floor(n / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function normalizeSearchKey(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function getCachedMusicSearch(cacheKey) {
+  const hit = MUSIC_SEARCH_CACHE.get(cacheKey);
+  if (!hit) return null;
+  if (Date.now() - hit.savedAt > MUSIC_SEARCH_CACHE_TTL_MS) {
+    MUSIC_SEARCH_CACHE.delete(cacheKey);
+    return null;
+  }
+  return hit.payload;
+}
+
+function setCachedMusicSearch(cacheKey, payload) {
+  if (MUSIC_SEARCH_CACHE.size >= 300) {
+    const oldestKey = MUSIC_SEARCH_CACHE.keys().next().value;
+    if (oldestKey) MUSIC_SEARCH_CACHE.delete(oldestKey);
+  }
+  MUSIC_SEARCH_CACHE.set(cacheKey, { savedAt: Date.now(), payload });
+}
+
+async function getSpotifyAccessToken() {
+  if (!SPOTIFY_CLIENT_ID || !SPOTIFY_CLIENT_SECRET) return '';
+  if (spotifyTokenCache.accessToken && Date.now() < spotifyTokenCache.expiresAt - 60000) {
+    return spotifyTokenCache.accessToken;
+  }
+  try {
+    const basic = Buffer.from(`${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`).toString('base64');
+    const resp = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: {
+        Authorization: `Basic ${basic}`,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: 'grant_type=client_credentials'
+    });
+    if (!resp.ok) return '';
+    const data = await resp.json();
+    if (data && data.access_token) {
+      spotifyTokenCache = {
+        accessToken: data.access_token,
+        expiresAt: Date.now() + Number(data.expires_in || 3600) * 1000
+      };
+      return spotifyTokenCache.accessToken;
+    }
+  } catch (_) {}
+  return '';
+}
+
+async function searchSpotifyTracks(query, limit = 10) {
+  const token = await getSpotifyAccessToken();
+  if (!token) return [];
+  const cap = Math.min(Math.max(Number(limit) || 10, 1), 10);
+  const url = `https://api.spotify.com/v1/search?q=${encodeURIComponent(query)}&type=track&market=ES&limit=${cap}`;
+  const resp = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!resp.ok) {
+    if (resp.status === 401) spotifyTokenCache = { accessToken: '', expiresAt: 0 };
+    return [];
+  }
+  const data = await resp.json();
+  const items = data && data.tracks && Array.isArray(data.tracks.items) ? data.tracks.items : [];
+  const seen = new Set();
+  const out = [];
+  for (const t of items) {
+    if (!t || !t.name) continue;
+    const artist = (t.artists || []).map((a) => a.name).filter(Boolean).join(', ') || 'Artista';
+    const dedup = `${normalizeSearchKey(t.name)}|${normalizeSearchKey(artist)}`;
+    if (seen.has(dedup)) continue;
+    seen.add(dedup);
+    const imgs = (t.album && Array.isArray(t.album.images)) ? t.album.images : [];
+    const artwork = (imgs[1] && imgs[1].url) || (imgs[0] && imgs[0].url) || '';
+    out.push({
+      title: t.name,
+      artist,
+      album: (t.album && t.album.name) || '',
+      artwork,
+      previewUrl: t.preview_url || '',
+      duration: formatDurationMsServer(t.duration_ms),
+      spotifyUrl: (t.external_urls && t.external_urls.spotify) || `https://open.spotify.com/search/${encodeURIComponent(`${t.name} ${artist}`)}`,
+      youtubeId: '',
+      source: 'spotify',
+      popularity: Number(t.popularity || 0)
+    });
+  }
+  return out;
+}
+
+async function searchDeezerTracks(query, limit = 10) {
+  const fetchLimit = Math.min(Math.max((Number(limit) || 10) * 2, 12), 25);
+  const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=${fetchLimit}`;
+  const resp = await fetch(url, {
+    headers: { 'Accept-Language': 'es-ES,es;q=0.9' }
+  });
+  if (!resp.ok) return [];
+  const data = await resp.json();
+  const items = Array.isArray(data && data.data) ? data.data : [];
+
+  const dedupMap = new Map();
+  items.forEach((t, idx) => {
+    if (!t || !t.title) return;
+    const artist = (t.artist && t.artist.name) || 'Artista';
+    const key = `${normalizeSearchKey(t.title)}|${normalizeSearchKey(artist)}`;
+    const rank = Number(t.rank || 0);
+    const existing = dedupMap.get(key);
+    if (!existing || rank > existing.rank) {
+      dedupMap.set(key, {
+        idx,
+        rank,
+        track: {
+          title: t.title,
+          artist,
+          album: (t.album && t.album.title) || '',
+          artwork: (t.album && (t.album.cover_medium || t.album.cover)) || '',
+          previewUrl: t.preview || '',
+          duration: formatDurationMsServer(Number(t.duration || 0) * 1000),
+          spotifyUrl: `https://open.spotify.com/search/${encodeURIComponent(`${t.title} ${artist}`)}`,
+          youtubeId: '',
+          source: 'deezer',
+          popularity: rank
+        }
+      });
+    }
+  });
+
+  // Preserve strong relevance while boosting real top hits inside top results
+  const merged = Array.from(dedupMap.values());
+  merged.sort((a, b) => {
+    const scoreA = (a.rank / 100000) - a.idx * 0.45;
+    const scoreB = (b.rank / 100000) - b.idx * 0.45;
+    return scoreB - scoreA;
+  });
+
+  return merged.slice(0, limit).map((x) => x.track);
+}
+
+async function searchYouTubeVideos(query, limit = 10) {
+  try {
+    const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+    const resp = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': 'es-ES,es;q=0.9'
+      }
+    });
+    if (!resp.ok) return [];
+    const html = await resp.text();
+    const match = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+    if (!match) return [];
+    const data = JSON.parse(match[1]);
+    const sections = data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
+    const seen = new Set();
+    const out = [];
+
+    for (const sec of sections) {
+      const items = sec?.itemSectionRenderer?.contents || [];
+      for (const item of items) {
+        const v = item && item.videoRenderer;
+        if (!v || !v.videoId || !/^[a-zA-Z0-9_-]{11}$/.test(v.videoId)) continue;
+        if (seen.has(v.videoId)) continue;
+        const title = (v.title?.runs || []).map((r) => r.text).join('').trim();
+        const channel = (v.ownerText?.runs?.[0]?.text || v.longBylineText?.runs?.[0]?.text || 'YouTube').trim();
+        const dur = (v.lengthText?.simpleText || '').trim();
+        if (!title || !dur) continue; // skip live streams without duration
+        seen.add(v.videoId);
+        out.push({
+          title,
+          artist: channel,
+          album: 'YouTube',
+          artwork: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`,
+          previewUrl: '',
+          duration: dur,
+          spotifyUrl: `https://open.spotify.com/search/${encodeURIComponent(title)}`,
+          youtubeId: v.videoId,
+          source: 'youtube'
+        });
+        if (out.length >= limit) break;
+      }
+      if (out.length >= limit) break;
+    }
+    return out;
+  } catch (_) {
+    return [];
+  }
+}
+
+async function searchMusicUnified(rawQuery, rawSource = 'auto', limit = 10) {
+  const q = String(rawQuery || '').trim();
+  const source = rawSource === 'youtube' ? 'youtube' : 'auto';
+  const spotifyConfigured = Boolean(SPOTIFY_CLIENT_ID && SPOTIFY_CLIENT_SECRET);
+  if (q.length < 2) {
+    return { source, spotifyConfigured, results: [] };
+  }
+
+  // Direct YouTube URL pasted into search bar
+  const directYtId = extractYouTubeId(q);
+  if (directYtId) {
+    let title = 'Vídeo de YouTube';
+    let artist = 'YouTube';
+    try {
+      const oembed = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${directYtId}`)}&format=json`);
+      if (oembed.ok) {
+        const meta = await oembed.json();
+        if (meta.title) title = meta.title;
+        if (meta.author_name) artist = meta.author_name;
+      }
+    } catch (_) {}
+    return {
+      source: 'youtube',
+      spotifyConfigured,
+      results: [{
+        title,
+        artist,
+        album: 'YouTube',
+        artwork: `https://i.ytimg.com/vi/${directYtId}/hqdefault.jpg`,
+        previewUrl: '',
+        duration: '',
+        spotifyUrl: `https://open.spotify.com/search/${encodeURIComponent(title)}`,
+        youtubeId: directYtId,
+        source: 'youtube'
+      }]
+    };
+  }
+
+  const cacheKey = `${source}:${spotifyConfigured ? 'sp' : 'dz'}:${normalizeSearchKey(q)}:${limit}`;
+  const cached = getCachedMusicSearch(cacheKey);
+  if (cached) return { ...cached, cached: true };
+
+  let usedSource = source;
+  let results = [];
+
+  if (source === 'youtube') {
+    results = await searchYouTubeVideos(q, limit);
+    usedSource = 'youtube';
+  } else {
+    if (spotifyConfigured) {
+      results = await searchSpotifyTracks(q, limit);
+      if (results.length > 0) usedSource = 'spotify';
+    }
+    if (results.length === 0) {
+      results = await searchDeezerTracks(q, limit);
+      if (results.length > 0) usedSource = 'deezer';
+    }
+    // Automatic YouTube fallback if neither Spotify nor Deezer found it (e.g. remixes / mashups / live)
+    if (results.length === 0) {
+      results = await searchYouTubeVideos(q, limit);
+      usedSource = 'youtube';
+    }
+  }
+
+  const payload = { source: usedSource, spotifyConfigured, results };
+  if (results.length > 0) {
+    setCachedMusicSearch(cacheKey, payload);
+  }
+  return payload;
+}
+
+/* ---------- YouTube Video ID Resolver via local yt-dlp / fast web search ---------- */
 function extractYouTubeId(text) {
   if (!text) return null;
   const m = String(text).match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/);
@@ -181,6 +462,10 @@ function extractYouTubeId(text) {
 
 async function resolveYouTubeIdViaWeb(queryText) {
   try {
+    const vids = await searchYouTubeVideos(queryText, 5);
+    if (vids.length > 0 && vids[0].youtubeId) {
+      return vids[0].youtubeId;
+    }
     const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(queryText)}`;
     const resp = await fetch(url, {
       headers: {
@@ -684,6 +969,20 @@ const server = http.createServer(async (req, res) => {
     const pick = pool[Math.floor(Math.random() * pool.length)];
     const { searchBlob, ...clean } = pick;
     sendJson(res, 200, { song: clean });
+    return;
+  }
+
+  /* ---- API: Fast Multi-Engine Music Search (Spotify Official / Deezer / YouTube) ---- */
+  if (pathname === '/api/music/search' && req.method === 'GET') {
+    const q = (parsedUrl.searchParams.get('q') || '').trim();
+    const source = (parsedUrl.searchParams.get('source') || 'auto').trim().toLowerCase();
+    const limit = Math.min(Math.max(Number(parsedUrl.searchParams.get('limit') || 10), 1), 15);
+    try {
+      const payload = await searchMusicUnified(q, source, limit);
+      sendJson(res, 200, payload);
+    } catch (e) {
+      sendJson(res, 500, { source, spotifyConfigured: Boolean(SPOTIFY_CLIENT_ID && SPOTIFY_CLIENT_SECRET), results: [], error: e.message });
+    }
     return;
   }
 
