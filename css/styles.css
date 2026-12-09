@@ -2639,3 +2639,438 @@ input[type="range"] {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   v5.1 LUXURY MOBILE-FIRST SPA ARCHITECTURE & HOME BENTO
+   ========================================================= */
+
+@keyframes viewFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.views-container {
+  min-height: calc(100vh - 160px);
+}
+
+.app-view {
+  display: none;
+}
+
+.app-view.active-view {
+  display: block;
+  animation: viewFadeIn 0.24s var(--ease-out);
+}
+
+/* Back-to-Home breadcrumb bar inside sub-views */
+.view-back-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.view-crumb {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Refined Luxury Home Hero */
+.hero-luxury {
+  padding: 34px 36px;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(246, 196, 83, 0.14), transparent 46%),
+    radial-gradient(circle at 8% 92%, rgba(46, 230, 214, 0.08), transparent 44%),
+    linear-gradient(160deg, rgba(22, 19, 40, 0.92) 0%, rgba(11, 9, 22, 0.96) 100%);
+  border: 1px solid rgba(246, 196, 83, 0.28);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 244, 214, 0.12);
+}
+
+.hero-luxury::before {
+  display: none;
+}
+
+/* Home Bento Navigation Hub */
+.home-hub-header {
+  margin: 28px 0 16px;
+}
+
+.home-hub-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 800;
+}
+
+.home-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.home-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 8px;
+  padding: 18px 18px 16px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(165deg, rgba(26, 23, 46, 0.84), rgba(13, 11, 26, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-bounce), border-color 0.2s ease, box-shadow 0.22s ease, background 0.2s ease;
+  min-width: 0;
+}
+
+.home-tile:hover {
+  transform: translateY(-4px);
+  border-color: rgba(246, 196, 83, 0.45);
+  background: linear-gradient(165deg, rgba(34, 29, 60, 0.92), rgba(16, 14, 32, 0.96));
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.46), 0 0 20px rgba(246, 196, 83, 0.12);
+}
+
+.home-tile:active {
+  transform: scale(0.98);
+}
+
+.home-tile.tile-accent-magenta:hover { border-color: rgba(255, 77, 148, 0.55); }
+.home-tile.tile-accent-cyan:hover { border-color: rgba(46, 230, 214, 0.55); }
+.home-tile.tile-accent-violet:hover { border-color: rgba(155, 123, 255, 0.55); }
+.home-tile.tile-accent-emerald:hover { border-color: rgba(52, 211, 153, 0.55); }
+.home-tile.tile-accent-gold:hover { border-color: rgba(246, 196, 83, 0.65); }
+
+.home-tile-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-tile-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  flex-shrink: 0;
+}
+
+.home-tile-title {
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: 800;
+  line-height: 1.2;
+  margin-top: 2px;
+}
+
+.home-tile-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.38;
+}
+
+.home-rules-card {
+  margin-top: 20px;
+  padding: 18px 20px;
+}
+
+.home-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px 18px;
+}
+
+/* Personal Cocktail highlight */
+.cocktail-card.is-mine {
+  border-color: rgba(246, 196, 83, 0.55);
+  box-shadow: 0 0 24px rgba(246, 196, 83, 0.12);
+}
+
+/* Mobile Bottom Tab Bar */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  body {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .home-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 11px;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: rgba(10, 9, 20, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(246, 196, 83, 0.22);
+    padding: 6px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55);
+  }
+
+  .mobile-tab-btn {
+    position: relative;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-size: 0.68rem;
+    font-weight: 700;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 5px 2px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: color 0.18s ease, background 0.18s ease;
+  }
+
+  .mobile-tab-icon {
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+
+  .mobile-tab-btn.active {
+    color: var(--gold-300);
+    background: rgba(246, 196, 83, 0.12);
+  }
+
+  .mobile-tab-dot {
+    position: absolute;
+    top: 2px;
+    right: 16%;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: var(--magenta-500);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+  }
+}
+
+/* Mobile Precision Layout: Zero wasted left margin & clean spacing */
+@media (max-width: 720px) {
+  .hide-mobile {
+    display: none !important;
+  }
+
+  .container {
+    padding: 0 14px;
+  }
+
+  .nav-inner {
+    height: 58px;
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    font-size: 1.1rem;
+  }
+
+  .brand-title {
+    font-size: 0.88rem;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .hero-section {
+    padding: 16px 0 20px;
+  }
+
+  .hero-luxury {
+    padding: 20px 16px;
+    border-radius: var(--radius-lg);
+  }
+
+  .hero-title {
+    font-size: 1.85rem;
+    margin-bottom: 10px;
+  }
+
+  .hero-subtitle {
+    font-size: 0.9rem;
+    margin-bottom: 16px;
+  }
+
+  .hero-cta-row {
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .countdown-panel {
+    padding: 16px 14px;
+  }
+
+  .countdown-grid {
+    gap: 6px;
+    margin-bottom: 0;
+  }
+
+  .countdown-box {
+    padding: 10px 4px;
+  }
+
+  .section {
+    padding: 16px 0 24px;
+  }
+
+  .section-header {
+    margin-bottom: 18px;
+    gap: 10px;
+  }
+
+  .section-title {
+    font-size: 1.42rem;
+  }
+
+  .section-desc {
+    font-size: 0.86rem;
+  }
+
+  /* Remove timeline left rail gutter on mobile so cards span 100% width! */
+  .timeline-list {
+    padding-left: 0;
+    gap: 12px;
+  }
+
+  .timeline-list::before,
+  .timeline-card::before {
+    display: none;
+  }
+
+  .timeline-card:hover {
+    transform: none;
+  }
+
+  .timeline-card,
+  .panel-card,
+  .guest-card,
+  .cocktail-card {
+    padding: 15px;
+    border-radius: var(--radius-md);
+  }
+
+  .home-tile {
+    padding: 14px 13px;
+    gap: 6px;
+  }
+
+  .home-tile-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 1.18rem;
+  }
+
+  .home-tile-title {
+    font-size: 0.94rem;
+  }
+
+  .home-tile-sub {
+    font-size: 0.72rem;
+  }
+
+  .home-tile-top .badge {
+    font-size: 0.64rem;
+    padding: 2px 7px;
+  }
+
+  .cocktails-grid,
+  .squad-grid,
+  .photos-wall-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .tab-bar {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    margin-bottom: 16px;
+  }
+
+  .tab-btn {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  .site-footer {
+    margin-top: 28px;
+    padding: 20px 0 18px;
+    font-size: 0.78rem;
+  }
+
+  .nav-actions {
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .user-pill-btn {
+    padding: 5px 8px;
+    gap: 5px;
+    font-size: 0.74rem;
+  }
+
+  .user-pill-pts {
+    font-size: 0.68rem;
+    padding: 2px 5px;
+  }
+
+  .pending-dot-badge {
+    font-size: 0.66rem;
+    padding: 2px 5px;
+  }
+
+  .btn-icon {
+    width: 34px;
+    height: 34px;
+    padding: 6px;
+    font-size: 0.88rem;
+  }
+}
+
+@media (max-width: 1280px) {
+  .nav-link {
+    font-size: 0.76rem;
+    padding: 6px 8px;
+  }
+  .nav-inner {
+    gap: 8px;
+  }
+}

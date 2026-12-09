@@ -76,6 +76,10 @@ function doPost(e) {
     if (totalBadge) {
       totalBadge.textContent = `📸 ${total} foto${total === 1 ? '' : 's'}${syncedCount > 0 ? ` • ☁️ ${syncedCount} en Drive` : ''}`;
     }
+    const homePhotosBadge = document.getElementById('home-badge-photos');
+    if (homePhotosBadge) {
+      homePhotosBadge.textContent = total > 0 ? `${total} foto${total === 1 ? '' : 's'}` : 'Drive';
+    }
 
     if (openAlbumBtn) {
       if (photoState.driveFolderUrl) {

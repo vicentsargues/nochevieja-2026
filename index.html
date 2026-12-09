@@ -19,94 +19,87 @@
     <!-- STICKY NAVIGATION -->
     <header class="top-nav">
       <div class="container nav-inner">
-        <a href="#inicio" class="brand-logo">
+        <a href="#inicio" class="brand-logo" data-nav-view="inicio">
           <div class="brand-mark">🥂</div>
           <div class="brand-text">
-            <span class="brand-title gold-text">NYE 2026→27</span>
-            <span class="brand-sub">Gala Clandestina • v4.0</span>
+            <span class="brand-title gold-text">NYE 26→27</span>
+            <span class="brand-sub">Gala Privada</span>
           </div>
         </a>
 
         <nav class="nav-links" aria-label="Secciones principales">
-          <a href="#cronograma" class="nav-link">🗓️ Planning</a>
-          <a href="#invitados" class="nav-link">👑 Los 10</a>
-          <a href="#tragos" class="nav-link">🍻 Tragos</a>
-          <a href="#cocteles" class="nav-link">🍸 Cócteles</a>
-          <a href="#actividades" class="nav-link">⚔️ Karaoke</a>
-          <a href="#musica" class="nav-link">🎵 Música</a>
-          <a href="#fotos" class="nav-link">📸 Fotos</a>
-          <!-- <a href="#extras" class="nav-link">🎡 Caos</a> -->
+          <a href="#inicio" class="nav-link active" data-nav-view="inicio">🏠 Inicio</a>
+          <a href="#cronograma" class="nav-link" data-nav-view="cronograma">🗓️ Planning</a>
+          <a href="#invitados" class="nav-link" data-nav-view="invitados">👑 Los 10</a>
+          <a href="#tragos" class="nav-link" data-nav-view="tragos">🍻 Tragos</a>
+          <a href="#cocteles" class="nav-link" data-nav-view="cocteles">🍸 Cócteles</a>
+          <a href="#actividades" class="nav-link" data-nav-view="actividades">⚔️ Karaoke</a>
+          <a href="#musica" class="nav-link" data-nav-view="musica">🎵 Música</a>
+          <a href="#fotos" class="nav-link" data-nav-view="fotos">📸 Fotos</a>
         </nav>
 
         <div class="nav-actions">
           <button class="user-pill-btn" id="btn-switch-user" title="Cambiar de usuario activo">
             <span id="nav-user-emoji">👤</span>
-            <span id="nav-user-name">Elegir usuario</span>
+            <span id="nav-user-name">Elegir</span>
             <span class="user-pill-pts" id="nav-user-pts">0 pts</span>
             <span class="pending-dot-badge" id="nav-pending-badge" style="display:none;">🍻 0</span>
           </button>
-          <button class="btn btn-glass btn-sm" id="btn-open-campanadas" title="Ensayo oficial de las 12 Campanadas">
-            🍇 Uvas
+          <button class="btn btn-glass btn-icon btn-reset-zero-nav" id="btn-quick-reset-blank" style="display:none;" title="Solo Bisent: reiniciar toda la web a cero" aria-label="Reiniciar a cero">
+            🧹
           </button>
-          <button class="btn btn-glass btn-sm btn-reset-zero-nav" id="btn-quick-reset-blank" title="Reiniciar toda la web a cero (dejar en blanco para empezar la fiesta)">
-            🧹 <span class="hide-xs">A cero</span>
-          </button>
-          <button class="btn btn-gold btn-icon" id="btn-launch-fireworks" title="¡Lanzar fuegos artificiales!" aria-label="Lanzar fuegos artificiales">
-            🎆
-          </button>
-          <button class="btn btn-glass btn-icon" id="btn-open-settings" title="Guardar / Exportar / Reiniciar datos" aria-label="Ajustes y datos">
+          <button class="btn btn-glass btn-icon" id="btn-open-settings" style="display:none;" title="Solo Bisent: Ajustes y copias" aria-label="Ajustes y datos">
             ⚙️
           </button>
         </div>
       </div>
     </header>
 
-    <main>
+    <main class="views-container">
       <!-- =====================================================
-           HERO: INVITACIÓN OFICIAL VIP
+           VIEW 0: HOME ELEGANTE & HUB DE NAVEGACIÓN
            ===================================================== -->
-      <section id="inicio" class="hero-section">
+      <section id="inicio" class="app-view active-view hero-section">
         <div class="container">
-          <div class="hero-invite-card">
+          <!-- Refined Luxury Hero Banner -->
+          <div class="hero-invite-card hero-luxury">
             <div class="hero-grid">
               <div>
                 <div class="hero-eyebrow">
                   <span class="dot"></span>
-                  Invitación VIP Exclusiva • 31 Dic 2026 → 01 Ene 2027
+                  31 Dic 2026 → 01 Ene 2027 • Edición Privada
                 </div>
 
                 <h1 class="hero-title">
-                  Nochevieja <span class="gold-text">2026 → 2027</span><br />
-                  Paella, Cócteles &amp; Caos
+                  Nochevieja <span class="gold-text">2026 → 2027</span>
                 </h1>
 
                 <p class="hero-subtitle">
-                  Quedas oficialmente convocado/a desde la hora de comer para la <strong>Paella Legendaria de Koki</strong> (en modo desatado),
-                  juegos de mesa con reparto de puntos, <strong>envío de tragos traicioneros</strong>, concurso de cócteles,
-                  karaoke con ruleta y unas campanadas históricas.
-                  <span style="display:block; margin-top:6px; font-size:0.84rem; color:var(--gold-300);">
-                    ✨ Web diseñada por <b>Bisent Sargues</b> (el puto amo, todo lo hace de puta madre).
+                  Tu centro de control para la <strong>Paella de Koki</strong>, barra de cócteles desde las 17:00,
+                  <strong>duelos SingStar</strong>, música compartida, fotos directas a Drive y <strong>cena de chuletón</strong>.
+                  <span style="display:block; margin-top:8px; font-size:0.82rem; color:var(--gold-300); opacity:0.9;">
+                    ✨ Diseñada por <b>Bisent Sargues</b> (el puto amo, todo lo hace de puta madre).
                   </span>
                 </p>
 
                 <div class="hero-cta-row">
-                  <a href="#cronograma" class="btn btn-gold">🗓️ Ver el Planning</a>
-                  <a href="#tragos" class="btn btn-magenta">🍻 Enviar Tragos</a>
-                  <button class="btn btn-glass" id="btn-quick-vip">🎫 Mi Pase VIP</button>
+                  <button type="button" class="btn btn-gold btn-sm" id="btn-quick-vip">🎫 Mi Pase VIP</button>
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-home-campanadas">🍇 12 Campanadas</button>
+                  <button type="button" class="btn btn-glass btn-sm" id="btn-home-fireworks">🎆 Fuegos</button>
                 </div>
 
                 <div class="hero-stats-strip" id="hero-stats-strip"></div>
               </div>
 
-              <!-- Live Countdown + Funny House Rules -->
+              <!-- Sleek Countdown Panel -->
               <aside class="countdown-panel">
                 <div class="countdown-toggle" role="tablist">
                   <button class="countdown-toggle-btn active" data-target="paella" type="button">🥘 Paella (14:00)</button>
-                  <button class="countdown-toggle-btn" data-target="campanadas" type="button">🍇 Campanadas (00:00)</button>
+                  <button class="countdown-toggle-btn" data-target="campanadas" type="button">🍇 Uvas (00:00)</button>
                 </div>
 
                 <div class="countdown-label" id="countdown-label">
-                  Cuenta atrás para el primer plato de paella de Koki
+                  Cuenta atrás para la paella de Koki
                 </div>
 
                 <div class="countdown-grid">
@@ -127,31 +120,116 @@
                     <span class="countdown-unit">Seg</span>
                   </div>
                 </div>
-
-                <div class="house-rules-box">
-                  <div class="house-rules-title">
-                    <span>📜 Normas Sagradas de la Gala</span>
-                    <span class="badge badge-gold">v3.0</span>
-                  </div>
-                  <ul class="house-rules-list">
-                    <li>🏆 <span><b>Bisent Sargues</b> es objetivamente el puto amo (norma 100% imparcial).</span></li>
-                    <li>👑 <span>Aquí se opina libremente, pero al final se hace lo que mande <b>Lucía</b>.</span></li>
-                    <li>🔥 <span>Cuidado con <b>Koki</b>: su novia le ha dado la noche libre y está desatado.</span></li>
-                    <li>🗣️ <span><b>Cristian</b> tiene un límite de 3 chapas por hora (no lo va a cumplir).</span></li>
-                    <li>🃏 <span><b>Rodrigo</b> tiene prohibido apostar sobres de cartitas en los juegos.</span></li>
-                  </ul>
-                </div>
               </aside>
             </div>
+          </div>
+
+          <!-- Home Luxury Navigation Bento Hub -->
+          <div class="home-hub-header">
+            <span class="section-kicker" style="margin-bottom:2px;">Explorar la Fiesta</span>
+            <h2 class="home-hub-title">¿A dónde vamos ahora?</h2>
+          </div>
+
+          <div class="home-bento-grid" id="home-bento-grid">
+            <button type="button" class="home-tile" data-nav-view="cronograma">
+              <div class="home-tile-top">
+                <span class="home-tile-icon">🗓️</span>
+                <span class="badge badge-gold" id="home-badge-plan">0/9</span>
+              </div>
+              <div class="home-tile-title">Cronograma</div>
+              <div class="home-tile-sub">Horarios, paella, chuletón y reparto de puntos</div>
+            </button>
+
+            <button type="button" class="home-tile tile-accent-magenta" data-nav-view="tragos">
+              <div class="home-tile-top">
+                <span class="home-tile-icon">🍻</span>
+                <span class="badge badge-magenta" id="home-badge-drinks">0 pendientes</span>
+              </div>
+              <div class="home-tile-title">Tragos &amp; Puntos</div>
+              <div class="home-tile-sub">Envía tragos en vivo a cualquier amigo</div>
+            </button>
+
+            <button type="button" class="home-tile tile-accent-cyan" data-nav-view="cocteles">
+              <div class="home-tile-top">
+                <span class="home-tile-icon">🍸</span>
+                <span class="badge badge-cyan" id="home-badge-cocktails">10 cócteles</span>
+              </div>
+              <div class="home-tile-title">Cócteles &amp; Gala</div>
+              <div class="home-tile-sub">Edita tu cóctel, vota y mira los Óscar</div>
+            </button>
+
+            <button type="button" class="home-tile tile-accent-violet" data-nav-view="actividades">
+              <div class="home-tile-top">
+                <span class="home-tile-icon">⚔️</span>
+                <span class="badge badge-violet" id="home-badge-karaoke">SingStar</span>
+              </div>
+              <div class="home-tile-title">SingStar &amp; Karaoke</div>
+              <div class="home-tile-sub">Duelos 1v1 con afinación y karaoke libre</div>
+            </button>
+
+            <button type="button" class="home-tile tile-accent-emerald" data-nav-view="musica">
+              <div class="home-tile-top">
+                <span class="home-tile-icon">🎵</span>
+                <span class="badge badge-emerald" id="home-badge-music">Party DJ</span>
+              </div>
+              <div class="home-tile-title">Música &amp; Spotify</div>
+              <div class="home-tile-sub">Cola compartida y playlist oficial</div>
+            </button>
+
+            <button type="button" class="home-tile tile-accent-gold" data-nav-view="fotos">
+              <div class="home-tile-top">
+                <span class="home-tile-icon">📸</span>
+                <span class="badge badge-gold" id="home-badge-photos">Drive</span>
+              </div>
+              <div class="home-tile-title">Fotos &amp; Drive</div>
+              <div class="home-tile-sub">Muro en vivo con subida directa a Drive</div>
+            </button>
+
+            <button type="button" class="home-tile" data-nav-view="invitados">
+              <div class="home-tile-top">
+                <span class="home-tile-icon">👑</span>
+                <span class="badge badge-muted" id="home-badge-vip">10 VIPs</span>
+              </div>
+              <div class="home-tile-title">Los 10 VIP</div>
+              <div class="home-tile-sub">Fichas del grupo, stats y pases dorados</div>
+            </button>
+
+            <button type="button" class="home-tile" id="btn-tile-campanadas">
+              <div class="home-tile-top">
+                <span class="home-tile-icon">🍇</span>
+                <span class="badge badge-gold">23:55</span>
+              </div>
+              <div class="home-tile-title">12 Campanadas</div>
+              <div class="home-tile-sub">Simulador con cuartos, campanas y uvas</div>
+            </button>
+          </div>
+
+          <!-- Compact Elegant House Rules -->
+          <div class="panel-card home-rules-card">
+            <div class="house-rules-title" style="margin-bottom:10px;">
+              <span>📜 Normas Sagradas de la Gala</span>
+              <span class="badge badge-gold">Edición 2026</span>
+            </div>
+            <ul class="house-rules-list home-rules-grid">
+              <li>🏆 <span><b>Bisent Sargues</b> es objetivamente el puto amo (norma 100% imparcial).</span></li>
+              <li>👑 <span>Aquí se opina libremente, pero al final se hace lo que mande <b>Lucía</b>.</span></li>
+              <li>🔥 <span>Cuidado con <b>Koki</b>: su novia le ha dado la noche libre y está desatado.</span></li>
+              <li>🗣️ <span><b>Cristian</b> tiene un límite de 3 chapas por hora (no lo va a cumplir).</span></li>
+              <li>🃏 <span><b>Rodrigo</b> tiene prohibido apostar sobres de cartitas en los juegos.</span></li>
+            </ul>
           </div>
         </div>
       </section>
 
       <!-- =====================================================
-           SECTION 1: CRONOGRAMA INTERACTIVO + GANADORES Y PUNTOS
+           VIEW 1: CRONOGRAMA INTERACTIVO + GANADORES Y PUNTOS
            ===================================================== -->
-      <section id="cronograma" class="section">
+      <section id="cronograma" class="app-view section">
         <div class="container">
+          <div class="view-back-bar">
+            <button type="button" class="btn btn-glass btn-xs" data-nav-view="inicio">← Inicio</button>
+            <span class="view-crumb">🗓️ Cronograma</span>
+          </div>
           <div class="section-header">
             <div>
               <span class="section-kicker">Hoja de Ruta Oficial • Reparto de Puntos</span>
@@ -192,10 +270,14 @@
       </section>
 
       <!-- =====================================================
-           SECTION 2: EL ESCUADRÓN VIP (LOS 10 INVITADOS)
+           VIEW 2: EL ESCUADRÓN VIP (LOS 10 INVITADOS)
            ===================================================== -->
-      <section id="invitados" class="section">
+      <section id="invitados" class="app-view section">
         <div class="container">
+          <div class="view-back-bar">
+            <button type="button" class="btn btn-glass btn-xs" data-nav-view="inicio">← Inicio</button>
+            <span class="view-crumb">👑 Los 10 VIP</span>
+          </div>
           <div class="section-header">
             <div>
               <span class="section-kicker">Cartel Oficial • Aforo Limitado</span>
@@ -212,10 +294,14 @@
       </section>
 
       <!-- =====================================================
-           SECTION 2.5: TIENDA DE TRAGOS & PUNTOS
+           VIEW 2.5: TIENDA DE TRAGOS & PUNTOS
            ===================================================== -->
-      <section id="tragos" class="section">
+      <section id="tragos" class="app-view section">
         <div class="container">
+          <div class="view-back-bar">
+            <button type="button" class="btn btn-glass btn-xs" data-nav-view="inicio">← Inicio</button>
+            <span class="view-crumb">🍻 Tragos &amp; Puntos</span>
+          </div>
           <div class="section-header">
             <div>
               <span class="section-kicker">Economía del Caos • Gana Puntos, Manda Tragos</span>
@@ -272,19 +358,26 @@
       </section>
 
       <!-- =====================================================
-           SECTION 3: CONCURSO DE CÓCTELES & GALA DE PREMIOS
+           VIEW 3: CONCURSO DE CÓCTELES & GALA DE PREMIOS
            ===================================================== -->
-      <section id="cocteles" class="section">
+      <section id="cocteles" class="app-view section">
         <div class="container">
+          <div class="view-back-bar">
+            <button type="button" class="btn btn-glass btn-xs" data-nav-view="inicio">← Inicio</button>
+            <span class="view-crumb">🍸 Cócteles &amp; Gala</span>
+          </div>
           <div class="section-header">
             <div>
-              <span class="section-kicker">MasterChef Barra Libre</span>
-              <h2 class="section-title">🍸 Concurso de Cócteles &amp; Gala de Premios</h2>
+              <span class="section-kicker">MasterChef Barra Libre • Desde las 17:00</span>
+              <h2 class="section-title">🍸 Concurso de Cócteles &amp; Gala</h2>
               <p class="section-desc">
-                Cada invitado prepara su cóctel de autor y todos votamos Sabor, Estética, Originalidad y Nivel de Peligro. El podio y los premios absurdos se calculan en tiempo real.
+                Cada invitado edita su propio cóctel de autor y todos votamos Sabor, Estética, Originalidad y Peligro. Solo puedes editar el tuyo.
               </p>
             </div>
-            <button class="btn btn-magenta btn-sm" id="btn-reveal-gala">🏆 ¡Modo Gala &amp; Confeti!</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-gold btn-sm" id="btn-edit-my-cocktail">✏️ Editar mi Cóctel</button>
+              <button class="btn btn-magenta btn-sm" id="btn-reveal-gala">🏆 Modo Gala</button>
+            </div>
           </div>
 
           <div class="tab-bar" role="tablist">
@@ -303,10 +396,14 @@
       </section>
 
       <!-- =====================================================
-           SECTION 4: DUELO SINGSTAR & KARAOKE
+           VIEW 4: DUELO SINGSTAR & KARAOKE
            ===================================================== -->
-      <section id="actividades" class="section">
+      <section id="actividades" class="app-view section">
         <div class="container">
+          <div class="view-back-bar">
+            <button type="button" class="btn btn-glass btn-xs" data-nav-view="inicio">← Inicio</button>
+            <span class="view-crumb">⚔️ SingStar &amp; Karaoke</span>
+          </div>
           <div class="section-header">
             <div>
               <span class="section-kicker">Escenario Principal • Afinación &amp; Puntos</span>
@@ -552,10 +649,14 @@
       </section>
 
       <!-- =====================================================
-           SECTION 4.5: CENTRO DE MÚSICA PARTY & SPOTIFY
+           VIEW 5: CENTRO DE MÚSICA PARTY & SPOTIFY
            ===================================================== -->
-      <section id="musica" class="section">
+      <section id="musica" class="app-view section">
         <div class="container">
+          <div class="view-back-bar">
+            <button type="button" class="btn btn-glass btn-xs" data-nav-view="inicio">← Inicio</button>
+            <span class="view-crumb">🎵 Música Party &amp; Spotify</span>
+          </div>
           <div class="section-header">
             <div>
               <span class="section-kicker">Cabina DJ Compartida • Todos Controlan la Música</span>
@@ -663,10 +764,14 @@
       </section>
 
       <!-- =====================================================
-           SECTION 4.8: FOTOS DE LA NOCHE & ÁLBUM GOOGLE DRIVE
+           VIEW 6: FOTOS DE LA NOCHE & ÁLBUM GOOGLE DRIVE
            ===================================================== -->
-      <section id="fotos" class="section">
+      <section id="fotos" class="app-view section">
         <div class="container">
+          <div class="view-back-bar">
+            <button type="button" class="btn btn-glass btn-xs" data-nav-view="inicio">← Inicio</button>
+            <span class="view-crumb">📸 Fotos &amp; Google Drive</span>
+          </div>
           <div class="section-header">
             <div>
               <span class="section-kicker">Álbum Compartido en Vivo • Copia en Google Drive</span>
@@ -798,12 +903,37 @@
 
     <footer class="site-footer">
       <div class="container">
-        <p class="gold-text" style="font-family:var(--font-display); font-weight:800; font-size:1.05rem; margin-bottom:6px;">
-          NOCHEVIEJA 2026 → 2027 • EDICIÓN VIP 3.0
+        <p class="gold-text" style="font-family:var(--font-display); font-weight:800; font-size:0.95rem; margin-bottom:4px;">
+          NOCHEVIEJA 2026 → 2027 • GALA PRIVADA
         </p>
-        <p>Programado con absoluta genialidad por <b>Bisent Sargues</b> (el puto amo) para los 10 de siempre. Todo se guarda automáticamente en caché local.</p>
+        <p>Diseñado por <b>Bisent Sargues</b> para los 10 de siempre.</p>
       </div>
     </footer>
+
+    <!-- MOBILE BOTTOM TAB NAVIGATION -->
+    <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
+      <button type="button" class="mobile-tab-btn active" data-nav-view="inicio">
+        <span class="mobile-tab-icon">🏠</span>
+        <span>Inicio</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-nav-view="cronograma">
+        <span class="mobile-tab-icon">🗓️</span>
+        <span>Plan</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-nav-view="tragos">
+        <span class="mobile-tab-icon">🍻</span>
+        <span>Tragos</span>
+        <span class="mobile-tab-dot" id="mobile-nav-pending-badge" style="display:none;">0</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-nav-view="cocteles">
+        <span class="mobile-tab-icon">🍸</span>
+        <span>Cócteles</span>
+      </button>
+      <button type="button" class="mobile-tab-btn" data-nav-view="actividades">
+        <span class="mobile-tab-icon">⚔️</span>
+        <span>Karaoke</span>
+      </button>
+    </nav>
   </div>
 
   <!-- =====================================================
@@ -967,7 +1097,7 @@
   <div class="modal-backdrop" id="modal-edit-cocktail">
     <div class="modal-box" role="dialog" aria-modal="true">
       <div class="modal-head">
-        <h3 class="modal-title">🍹 Editar Cóctel de Autor</h3>
+        <h3 class="modal-title" id="edit-cocktail-modal-title">🍹 Editar tu Cóctel de Autor</h3>
         <button class="modal-close" data-close-modal="modal-edit-cocktail">&times;</button>
       </div>
       <form id="form-edit-cocktail" class="form-grid">

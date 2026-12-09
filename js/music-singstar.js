@@ -461,6 +461,10 @@
     const current = q[musicPartyState.currentIndex] || null;
 
     if (countBadge) countBadge.textContent = `${q.length} tema${q.length === 1 ? '' : 's'}`;
+    const homeMusicBadge = document.getElementById('home-badge-music');
+    if (homeMusicBadge) {
+      homeMusicBadge.textContent = q.length > 0 ? `${q.length} en cola` : 'Party DJ';
+    }
     if (toggleBtn) toggleBtn.textContent = musicPartyState.isPlaying ? '⏸️ Pausar' : '▶️ Play';
 
     if (IS_HTTP_SERVER && statusBadge) {

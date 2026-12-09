@@ -327,21 +327,79 @@
     };
   }
 
+  function isAdminBisent() {
+    return currentUserId === 'vicen';
+  }
+
   /* =========================================================
-     0. ACTIVE USER SESSION & PENDING DRINKS POPUP
+     0. SPA VIEW ROUTING & ACTIVE USER SESSION
      ========================================================= */
+  const VALID_VIEWS = ['inicio', 'cronograma', 'invitados', 'tragos', 'cocteles', 'actividades', 'musica', 'fotos'];
+  let activeViewId = 'inicio';
+
+  function navigateToView(viewId, updateHash = true) {
+    const target = VALID_VIEWS.includes(viewId) ? viewId : 'inicio';
+    activeViewId = target;
+
+    document.querySelectorAll('.app-view').forEach((sec) => {
+      sec.classList.toggle('active-view', sec.id === target);
+    });
+
+    document.querySelectorAll('[data-nav-view]').forEach((el) => {
+      if (el.classList.contains('nav-link') || el.classList.contains('mobile-tab-btn')) {
+        el.classList.toggle('active', el.dataset.navView === target);
+      }
+    });
+
+    if (updateHash && window.location.hash !== '#' + target) {
+      try {
+        history.pushState(null, '', '#' + target);
+      } catch (_) {
+        window.location.hash = target;
+      }
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderHomeBadges() {
+    const donePlans = state.schedule.filter((p) => p.status === 'done').length;
+    const totalPending = state.pendingDrinks.filter((d) => d.status === 'pending').length;
+    const totalVotes = state.cocktails.reduce((acc, c) => acc + (c.votes ? c.votes.length : 0), 0);
+    const confirmed = state.guests.filter((g) => g.rsvp === 'confirmed').length;
+
+    const planB = document.getElementById('home-badge-plan');
+    const drinkB = document.getElementById('home-badge-drinks');
+    const cockB = document.getElementById('home-badge-cocktails');
+    const vipB = document.getElementById('home-badge-vip');
+
+    if (planB) planB.textContent = `${donePlans}/${state.schedule.length}`;
+    if (drinkB) drinkB.textContent = `${totalPending} pendiente${totalPending === 1 ? '' : 's'}`;
+    if (cockB) cockB.textContent = totalVotes > 0 ? `${totalVotes} voto${totalVotes === 1 ? '' : 's'}` : `${state.cocktails.length} cócteles`;
+    if (vipB) vipB.textContent = `${confirmed}/${state.guests.length} VIPs`;
+  }
+
   function renderNavUser() {
     const user = getActiveUser();
     const emojiEl = document.getElementById('nav-user-emoji');
     const nameEl = document.getElementById('nav-user-name');
     const ptsEl = document.getElementById('nav-user-pts');
     const badgeEl = document.getElementById('nav-pending-badge');
+    const mobileBadgeEl = document.getElementById('mobile-nav-pending-badge');
+    const resetZeroBtn = document.getElementById('btn-quick-reset-blank');
+    const settingsBtn = document.getElementById('btn-open-settings');
+
+    // Admin-only controls: visible ONLY to Bisent (id === 'vicen')
+    const showAdmin = isAdminBisent();
+    if (resetZeroBtn) resetZeroBtn.style.display = showAdmin ? 'inline-flex' : 'none';
+    if (settingsBtn) settingsBtn.style.display = showAdmin ? 'inline-flex' : 'none';
 
     if (!user) {
       emojiEl.textContent = '👤';
-      nameEl.textContent = '¿Quién eres?';
-      ptsEl.textContent = 'Elegir';
+      nameEl.textContent = 'Elegir';
+      ptsEl.textContent = 'Entrar';
       badgeEl.style.display = 'none';
+      if (mobileBadgeEl) mobileBadgeEl.style.display = 'none';
       return;
     }
 
@@ -353,8 +411,13 @@
     if (pending.length > 0) {
       badgeEl.style.display = 'inline-flex';
       badgeEl.textContent = `🍻 ${pending.length}`;
+      if (mobileBadgeEl) {
+        mobileBadgeEl.style.display = 'grid';
+        mobileBadgeEl.textContent = String(pending.length);
+      }
     } else {
       badgeEl.style.display = 'none';
+      if (mobileBadgeEl) mobileBadgeEl.style.display = 'none';
     }
   }
 
@@ -889,15 +952,25 @@
     })).sort((a, b) => b.metrics.avg - a.metrics.avg);
 
     const hasAnyVotes = enriched.some((x) => x.metrics.count > 0);
+    const editMyBtn = document.getElementById('btn-edit-my-cocktail');
+    if (editMyBtn) {
+      const myUser = getActiveUser();
+      const myCocktail = myUser ? getCocktailByGuest(myUser.id) : null;
+      editMyBtn.textContent = myUser
+        ? (myCocktail && myCocktail.isPlaceholder ? `✏️ Rellenar mi Cóctel (${getShortName(myUser.name)})` : `✏️ Editar mi Cóctel (${getShortName(myUser.name)})`)
+        : '✏️ Editar mi Cóctel';
+    }
 
     grid.innerHTML = enriched.map(({ cocktail: c, guest: g, metrics: m }, idx) => {
       const isPlaceholder = Boolean(c.isPlaceholder);
+      const isMine = Boolean(currentUserId && c.guestId === currentUserId);
       return `
-      <article class="cocktail-card ${isPlaceholder ? 'is-placeholder' : ''}">
+      <article class="cocktail-card ${isPlaceholder ? 'is-placeholder' : ''} ${isMine ? 'is-mine' : ''}">
         <div class="cocktail-head">
           <div>
             <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
               <span class="badge ${idx === 0 && hasAnyVotes && m.count > 0 ? 'badge-gold' : 'badge-muted'}">${hasAnyVotes && m.count > 0 ? `#${idx + 1}` : '🍸'}</span>
+              ${isMine ? '<span class="badge badge-gold">✨ Tu cóctel</span>' : ''}
               <span class="badge ${isPlaceholder ? 'badge-gold' : 'badge-cyan'}">${esc(c.vibe)}</span>
             </div>
             <h3 class="cocktail-name">${esc(c.name)}</h3>
@@ -920,7 +993,7 @@
 
         <div style="display:flex; gap:8px; margin-top:auto;">
           <button type="button" class="btn btn-gold btn-xs" style="flex:1;" data-vote-cocktail="${esc(c.id)}">⭐ Puntuar Cóctel</button>
-          <button type="button" class="btn ${isPlaceholder ? 'btn-cyan' : 'btn-glass'} btn-xs" data-edit-cocktail="${esc(c.id)}">${isPlaceholder ? '✏️ Rellenar' : '✏️ Editar'}</button>
+          ${isMine ? `<button type="button" class="btn ${isPlaceholder ? 'btn-cyan' : 'btn-glass'} btn-xs" data-edit-cocktail="${esc(c.id)}">${isPlaceholder ? '✏️ Rellenar' : '✏️ Editar'}</button>` : ''}
         </div>
       </article>
     `;
@@ -1586,6 +1659,7 @@
     renderNavUser();
     renderUserPicker();
     renderHeroStats();
+    renderHomeBadges();
     renderTimeline();
     renderSquad();
     renderDrinksSection();
@@ -1596,7 +1670,54 @@
     populateGuestSelects();
   }
 
+  function openEditOwnCocktailModal(cocktail) {
+    const user = getActiveUser();
+    if (!user) {
+      showToast('👋', 'Primero elige qué invitado eres para editar tu cóctel.');
+      openModal('modal-user-picker');
+      return;
+    }
+    const target = cocktail || getCocktailByGuest(user.id);
+    if (!target) return;
+    if (target.guestId !== user.id) {
+      showToast('🔒', `Solo puedes editar tu propio cóctel (${user.name}).`);
+      return;
+    }
+    document.getElementById('edit-cocktail-id').value = target.id;
+    const titleEl = document.getElementById('edit-cocktail-modal-title');
+    if (titleEl) titleEl.textContent = `🍹 Editar tu Cóctel (${user.emoji} ${user.name})`;
+    const nameInput = document.getElementById('ec-name');
+    const ingInput = document.getElementById('ec-ingredients');
+    const vibeInput = document.getElementById('ec-vibe');
+    if (target.isPlaceholder) {
+      nameInput.value = '';
+      nameInput.placeholder = 'Rellena aquí el nombre de tu cóctel...';
+      ingInput.value = '';
+      ingInput.placeholder = 'Rellena aquí los ingredientes y el toque secreto...';
+      vibeInput.value = '';
+    } else {
+      nameInput.value = target.name;
+      ingInput.value = target.ingredients;
+      vibeInput.value = target.vibe;
+    }
+    openModal('modal-edit-cocktail');
+  }
+
   function bindEvents() {
+    // SPA View Navigation (all [data-nav-view] links, tiles, back buttons, bottom nav)
+    document.addEventListener('click', (e) => {
+      const navTrigger = e.target.closest('[data-nav-view]');
+      if (!navTrigger) return;
+      e.preventDefault();
+      navigateToView(navTrigger.dataset.navView);
+    });
+
+    window.addEventListener('hashchange', () => {
+      const hashView = (window.location.hash || '').replace(/^#/, '');
+      if (VALID_VIEWS.includes(hashView) && hashView !== activeViewId) {
+        navigateToView(hashView, false);
+      }
+    });
     // User Switcher in Navbar
     document.getElementById('btn-switch-user').addEventListener('click', () => {
       renderUserPicker();
@@ -1694,26 +1815,34 @@
     });
 
     // Global buttons
-    document.getElementById('btn-launch-fireworks').addEventListener('click', () => {
+    const launchFireworksAction = () => {
       window.NYE_FX.launchFireworksShow(6);
       showToast('🎆', '¡Modo Fiesta activado! Feliz Nochevieja 2026→2027');
-    });
+    };
+    document.getElementById('btn-launch-fireworks')?.addEventListener('click', launchFireworksAction);
+    document.getElementById('btn-home-fireworks')?.addEventListener('click', launchFireworksAction);
 
-    document.getElementById('btn-quick-vip').addEventListener('click', () => {
+    document.getElementById('btn-quick-vip')?.addEventListener('click', () => {
       renderVipPass(currentUserId || activeVipGuestId);
       openModal('modal-vip');
     });
 
-    document.getElementById('btn-open-campanadas').addEventListener('click', () => {
+    const openCampanadasAction = () => {
       renderGrapes(0);
       openModal('modal-campanadas');
-    });
+    };
+    document.getElementById('btn-open-campanadas')?.addEventListener('click', openCampanadasAction);
+    document.getElementById('btn-home-campanadas')?.addEventListener('click', openCampanadasAction);
+    document.getElementById('btn-tile-campanadas')?.addEventListener('click', openCampanadasAction);
 
     document.getElementById('btn-start-campanadas').addEventListener('click', startCampanadas);
     document.getElementById('btn-stop-campanadas').addEventListener('click', stopCampanadas);
 
-    document.getElementById('btn-open-settings').addEventListener('click', () => openModal('modal-settings'));
-    document.getElementById('btn-add-plan').addEventListener('click', () => openModal('modal-add-plan'));
+    document.getElementById('btn-open-settings')?.addEventListener('click', () => {
+      if (!isAdminBisent()) return;
+      openModal('modal-settings');
+    });
+    document.getElementById('btn-add-plan')?.addEventListener('click', () => openModal('modal-add-plan'));
 
     // Close modals
     document.querySelectorAll('[data-close-modal]').forEach((btn) => {
@@ -1890,7 +2019,7 @@
         const targetId = quickDrinkBtn.dataset.quickDrinkTo;
         const targetSel = document.getElementById('drink-target-select');
         if (targetSel) targetSel.value = targetId;
-        document.getElementById('tragos').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        navigateToView('tragos');
         showToast('🍻', `Objetivo fijado: ${getGuestById(targetId).name}. ¡Elige el trago!`);
         return;
       }
@@ -2026,6 +2155,10 @@
       showToast('🏆', '¡Bienvenidos a Los Óscar del Cóctel 2026!');
     });
 
+    document.getElementById('btn-edit-my-cocktail')?.addEventListener('click', () => {
+      openEditOwnCocktailModal(null);
+    });
+
     // Cocktail card actions
     document.getElementById('cocktails-grid').addEventListener('click', (e) => {
       const voteBtn = e.target.closest('[data-vote-cocktail]');
@@ -2044,22 +2177,7 @@
       if (editBtn) {
         const c = state.cocktails.find((x) => x.id === editBtn.dataset.editCocktail);
         if (!c) return;
-        document.getElementById('edit-cocktail-id').value = c.id;
-        const nameInput = document.getElementById('ec-name');
-        const ingInput = document.getElementById('ec-ingredients');
-        const vibeInput = document.getElementById('ec-vibe');
-        if (c.isPlaceholder) {
-          nameInput.value = '';
-          nameInput.placeholder = 'Rellena aquí el nombre de tu cóctel...';
-          ingInput.value = '';
-          ingInput.placeholder = 'Rellena aquí los ingredientes y el toque secreto...';
-          vibeInput.value = '';
-        } else {
-          nameInput.value = c.name;
-          ingInput.value = c.ingredients;
-          vibeInput.value = c.vibe;
-        }
-        openModal('modal-edit-cocktail');
+        openEditOwnCocktailModal(c);
       }
     });
 
@@ -2103,6 +2221,11 @@
       const id = document.getElementById('edit-cocktail-id').value;
       const c = state.cocktails.find((x) => x.id === id);
       if (!c) return;
+      if (!currentUserId || c.guestId !== currentUserId) {
+        showToast('🔒', 'Solo puedes editar tu propio cóctel.');
+        closeModal('modal-edit-cocktail');
+        return;
+      }
       c.name = document.getElementById('ec-name').value.trim();
       c.ingredients = document.getElementById('ec-ingredients').value.trim();
       c.vibe = document.getElementById('ec-vibe').value.trim() || 'De Autor 🍸';
@@ -2111,7 +2234,7 @@
       renderCocktails();
       renderSquad();
       closeModal('modal-edit-cocktail');
-      showToast('💾', `Cóctel "${c.name}" actualizado`);
+      showToast('💾', `Tu cóctel "${c.name}" ha quedado guardado`);
     });
 
     // Activity tabs (Duelo SingStar vs Karaoke Libre vs Board Games)
@@ -2492,13 +2615,15 @@
     });
 
     const openBlankConfirm = () => {
+      if (!isAdminBisent()) return;
       closeModal('modal-settings');
       openModal('modal-confirm-blank');
     };
-    document.getElementById('btn-quick-reset-blank').addEventListener('click', openBlankConfirm);
-    document.getElementById('btn-reset-blank').addEventListener('click', openBlankConfirm);
+    document.getElementById('btn-quick-reset-blank')?.addEventListener('click', openBlankConfirm);
+    document.getElementById('btn-reset-blank')?.addEventListener('click', openBlankConfirm);
 
     document.getElementById('btn-confirm-blank-execute').addEventListener('click', () => {
+      if (!isAdminBisent()) return;
       stopAudioPreview();
       state = window.NYE_BUILD_BLANK_DATA({
         karaokeServerUrl: state.karaokeServerUrl,
@@ -2555,6 +2680,8 @@
   };
 
   // Boot
+  const initialHash = (window.location.hash || '').replace(/^#/, '');
+  navigateToView(VALID_VIEWS.includes(initialHash) ? initialHash : 'inicio', false);
   renderAll();
   bindEvents();
   updateCountdown();
