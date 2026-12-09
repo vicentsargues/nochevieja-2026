@@ -3,7 +3,7 @@
    ========================================================= */
 
 window.NYE_DEFAULT_DATA = {
-  version: '4.1',
+  version: '4.2',
   isBlankMode: false,
   spotifyUrl: '',
   karaokeServerUrl: 'http://localhost:5555',
@@ -17,7 +17,7 @@ window.NYE_DEFAULT_DATA = {
   guests: [
     {
       id: 'vicen',
-      name: 'Vicen Sargues',
+      name: 'Bisent Sargues',
       alias: 'EL PUTO AMO • Leyenda Histórica & Creador de esta Web 🏆👑',
       emoji: '🏆',
       color: 'linear-gradient(135deg, #fff4d6, #f6c453, #ff4d94)',
@@ -209,7 +209,7 @@ window.NYE_DEFAULT_DATA = {
       title: 'Llegada & Copa de Bienvenida',
       desc: 'Recepción en la alfombra roja (mientras esperamos a que Marcos consiga llegar desde el fin del mundo sin coche) y copita de bienvenida obligatoria para todos nada más cruzar la puerta.',
       category: 'comida',
-      host: 'Todos & Vicen (el puto amo)',
+      host: 'Todos & Bisent (el puto amo)',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -237,7 +237,7 @@ window.NYE_DEFAULT_DATA = {
       title: 'Maratón de Juegos de Mesa (Sobremesa & Puntos)',
       desc: 'Sobremesa competitiva para bajar la paella con los juegos de mesa que elijamos ese día. ¡Ojo! El ganador (+50 pts) y el subcampeón (+25 pts) ganan puntos para mandar tragos.',
       category: 'juegos',
-      host: 'Rodrigo (sin apostar cartitas) & Vicen',
+      host: 'Rodrigo (sin apostar cartitas) & Bisent',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -279,7 +279,7 @@ window.NYE_DEFAULT_DATA = {
       title: 'Gala de Premios "Los Óscar del Cóctel 2026"',
       desc: 'Tras toda la tarde catando y votando, entrega oficial con podio en directo: Cóctel de Oro, Premio "Foto para Instagram", Premio "Brebaje Radiactivo" y Premio "Esto Sabe a Colonia". ¡Lluvia de puntos!',
       category: 'cocteles',
-      host: 'Vicen (Histórico) & Lucía',
+      host: 'Bisent (Histórico) & Lucía',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -414,7 +414,7 @@ window.NYE_DEFAULT_DATA = {
   ],
 
   karaoke: [
-    { id: 'k-1', song: 'La Raja de tu Falda', artist: 'Estopa', singer: 'Coquicer (Koki) & Vicen Sargues', sung: false, rating: null, twist: null },
+    { id: 'k-1', song: 'La Raja de tu Falda', artist: 'Estopa', singer: 'Coquicer (Koki) & Bisent Sargues', sung: false, rating: null, twist: null },
     { id: 'k-2', song: 'Nochentera', artist: 'Vicco', singer: 'Lucía Fagoaga & La China Keka', sung: false, rating: null, twist: null },
     { id: 'k-3', song: 'A Quién Le Importa', artist: 'Fangoria', singer: 'Esther & Josito', sung: false, rating: null, twist: null },
     { id: 'k-4', song: 'Bohemian Rhapsody', artist: 'Queen', singer: 'Los 10 a coro', sung: false, rating: null, twist: null },
@@ -486,7 +486,7 @@ window.NYE_DEFAULT_DATA = {
     '🔥 Modo Koki Desatado: gritando el estribillo al 200%',
     '🐶 Josito hace los coros ladrando en el puente',
     '🎤 Sin mirar la pantalla durante el estribillo',
-    '🏆 Homenaje a Vicen: hay que señalar a Vicen en el clímax'
+    '🏆 Homenaje a Bisent: hay que señalar a Bisent en el clímax'
   ],
 
   boardGames: [
@@ -508,7 +508,7 @@ window.NYE_DEFAULT_DATA = {
     '👑 Decreto de Lucía: Lucía manda ahora mismo quién bebe y quién canta',
     '🗣️ Modo Cristian: 20s dando una chapa sin parar o bebes doble',
     '🔥 Koki Desatado: tiene noche libre, elige víctima para chupito inmediato',
-    '🏆 Tributo a Vicen: todos aplauden al puto amo de la web y brindan',
+    '🏆 Tributo a Bisent: todos aplauden al puto amo de la web y brindan',
     '🐶 Modo Josito: suelta un "Guau" mirando a Esther o doble trago',
     "🕵️ Interroga a Keka's Husband: hazle 1 pregunta incómoda o bebes tú",
     '🎤 Estribillo exprés: canta 10s de Camela ahora mismo o pierdes 15 pts',
@@ -520,7 +520,7 @@ window.NYE_DEFAULT_DATA = {
   timeCapsule: [
     {
       id: 'cap-1',
-      author: 'Vicen Sargues',
+      author: 'Bisent Sargues',
       text: 'Dejo constancia histórica de que hice esta pedazo de web en 2026 y me quedó de puta madre. De nada, equipo.',
       date: '31 Dic 2026'
     },
@@ -556,7 +556,7 @@ window.NYE_BUILD_BLANK_DATA = function (preserveSettings) {
   const base = JSON.parse(JSON.stringify(window.NYE_DEFAULT_DATA));
   const prev = preserveSettings || {};
 
-  base.version = '4.1';
+  base.version = '4.2';
   base.isBlankMode = true;
   base.spotifyUrl = typeof prev.spotifyUrl === 'string' ? prev.spotifyUrl : '';
   base.karaokeServerUrl = typeof prev.karaokeServerUrl === 'string' && prev.karaokeServerUrl.trim()

@@ -23,7 +23,7 @@
   function normalizeState(parsed, isLegacy) {
     if (!parsed || !Array.isArray(parsed.guests) || !Array.isArray(parsed.schedule)) return null;
     const prevVersion = parsed.version || '2.0';
-    parsed.version = '4.1';
+    parsed.version = '4.2';
     if (typeof parsed.spotifyUrl !== 'string') parsed.spotifyUrl = '';
     if (typeof parsed.karaokeServerUrl !== 'string' || !parsed.karaokeServerUrl.trim()) {
       parsed.karaokeServerUrl = 'http://localhost:5555';
@@ -34,8 +34,15 @@
     if (!Array.isArray(parsed.duelHistory)) parsed.duelHistory = [];
     if (typeof parsed.isBlankMode !== 'boolean') parsed.isBlankMode = false;
 
-    // Migrate old schedule hours/items to v4.1 while preserving completion status & custom plans
-    if (isLegacy || prevVersion !== '4.1') {
+    // Rename Vicen -> Bisent in cached profiles automatically
+    parsed.guests.forEach((g) => {
+      if (g.id === 'vicen' && g.name === 'Vicen Sargues') {
+        g.name = 'Bisent Sargues';
+      }
+    });
+
+    // Migrate old schedule hours/items to v4.2 while preserving completion status & custom plans
+    if (isLegacy || prevVersion !== '4.2') {
       const statusMap = {};
       parsed.schedule.forEach((p) => { statusMap[p.id] = p; });
       const customPlans = parsed.schedule.filter((p) => p.custom);
@@ -1829,10 +1836,10 @@
         saveState();
         renderSquad();
         const praises = [
-          '¡HISTÓRICO! Vicen lo ha vuelto a clavar 🏆',
+          '¡HISTÓRICO! Bisent lo ha vuelto a clavar 🏆',
           'Qué web más increíble ha hecho este señor 👏',
-          '100% objetivo: Vicen es el puto amo absoluto',
-          'Ovación en pie de todo el salón para Vicen Sargues 🔥'
+          '100% objetivo: Bisent es el puto amo absoluto',
+          'Ovación en pie de todo el salón para Bisent Sargues 🔥'
         ];
         showToast('🏆', praises[state.vicenOvations % praises.length]);
         window.NYE_FX.confettiPop(e.clientX, e.clientY);
