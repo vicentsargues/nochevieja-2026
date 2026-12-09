@@ -966,6 +966,123 @@
       });
     }
 
+    // Music DJ Mode Switcher (Manual Search vs AI Mega Playlist)
+    let selectedAiCount = 10;
+    const aiGenBtn = document.getElementById('btn-ai-generate');
+    const aiPromptInput = document.getElementById('ai-playlist-prompt');
+    const aiShuffleCheck = document.getElementById('ai-playlist-shuffle');
+    const aiResultBox = document.getElementById('ai-dj-result-box');
+
+    document.querySelectorAll('[data-music-dj-tab]').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        const target = tabBtn.dataset.musicDjTab;
+        document.querySelectorAll('[data-music-dj-tab]').forEach((b) => {
+          const on = b.dataset.musicDjTab === target;
+          b.className = on
+            ? (target === 'ai' ? 'btn btn-magenta btn-xs active' : 'btn btn-gold btn-xs active')
+            : 'btn btn-glass btn-xs';
+        });
+        const searchTab = document.getElementById('music-tab-search');
+        const aiTab = document.getElementById('music-tab-ai');
+        if (searchTab) searchTab.style.display = target === 'search' ? 'block' : 'none';
+        if (aiTab) aiTab.style.display = target === 'ai' ? 'block' : 'none';
+      });
+    });
+
+    document.querySelectorAll('[data-ai-count]').forEach((cntBtn) => {
+      cntBtn.addEventListener('click', () => {
+        selectedAiCount = Number(cntBtn.dataset.aiCount) || 10;
+        document.querySelectorAll('[data-ai-count]').forEach((b) => {
+          b.className = Number(b.dataset.aiCount) === selectedAiCount ? 'btn btn-gold btn-xs' : 'btn btn-glass btn-xs';
+        });
+        if (aiGenBtn && !aiGenBtn.disabled) {
+          aiGenBtn.textContent = `✨ Generar ${selectedAiCount} temazos y añadir a la cola`;
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-ai-preset]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        if (aiPromptInput) {
+          aiPromptInput.value = chip.dataset.aiPreset || '';
+          aiPromptInput.focus();
+        }
+      });
+    });
+
+    const aiForm = document.getElementById('form-ai-playlist');
+    if (aiForm) {
+      aiForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const prompt = aiPromptInput ? aiPromptInput.value.trim() : '';
+        if (prompt.length < 3) {
+          APP.showToast('⚠️', 'Escribe qué tipo de música o artistas quieres.');
+          return;
+        }
+        if (!IS_HTTP_SERVER) {
+          APP.showToast('⚠️', 'La IA DJ necesita el servidor activo (Render o INICIAR_NOCHEVIEJA.bat).');
+          return;
+        }
+
+        const user = APP.getActiveUser();
+        const actor = user ? user.name : 'Invitado';
+
+        if (aiGenBtn) {
+          aiGenBtn.disabled = true;
+          aiGenBtn.textContent = `⏳ Generando ${selectedAiCount} temazos...`;
+        }
+        if (aiResultBox) {
+          aiResultBox.style.display = 'block';
+          aiResultBox.innerHTML = `<span>🤖 <strong>IA DJ pensando...</strong> seleccionando ${selectedAiCount} temazos a medida y añadiéndolos a la cola compartida...</span>`;
+        }
+
+        try {
+          const resp = await fetch('/api/music/ai-playlist', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              prompt,
+              count: selectedAiCount,
+              shuffle: Boolean(aiShuffleCheck && aiShuffleCheck.checked),
+              actor
+            })
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.ok) {
+            throw new Error(data.error || 'No se pudo generar la playlist');
+          }
+
+          if (window.NYE_FX) window.NYE_FX.confettiPop();
+          const summaryParts = Array.isArray(data.breakdown) && data.breakdown.length
+            ? data.breakdown.join(' • ')
+            : `${data.addedCount} canciones`;
+          if (aiResultBox) {
+            aiResultBox.style.display = 'block';
+            aiResultBox.innerHTML = `
+              <div style="font-weight:800; color:#6ee7b7; margin-bottom:4px;">
+                ✅ ¡${data.addedCount} temazos añadidos a la cola compartida!
+              </div>
+              <div style="font-size:0.78rem; color:var(--text-secondary);">
+                ${APP.esc(summaryParts)}
+              </div>
+            `;
+          }
+          APP.showToast('🤖', `¡IA DJ añadió ${data.addedCount} temazos a la cola Party!`);
+        } catch (err) {
+          if (aiResultBox) {
+            aiResultBox.style.display = 'block';
+            aiResultBox.innerHTML = `<span style="color:#ff8cbe;">⚠️ ${APP.esc(err.message || 'Error generando la playlist')}</span>`;
+          }
+          APP.showToast('⚠️', err.message || 'Error generando playlist');
+        } finally {
+          if (aiGenBtn) {
+            aiGenBtn.disabled = false;
+            aiGenBtn.textContent = `✨ Generar ${selectedAiCount} temazos y añadir a la cola`;
+          }
+        }
+      });
+    }
+
     // Music Party Search
     const mSearchInput = document.getElementById('music-search-input');
     const mSearchForm = document.getElementById('form-music-search');

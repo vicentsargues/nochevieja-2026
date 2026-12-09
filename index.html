@@ -699,22 +699,78 @@
                 <button type="button" class="btn btn-magenta btn-sm" id="btn-music-next">⏭️ Pasar Canción</button>
               </div>
 
-              <!-- Add song search bar -->
-              <form id="form-music-search" class="karaoke-search-box" style="margin-top:16px;">
-                <div class="music-search-mode-bar" id="music-search-mode-bar">
-                  <button type="button" class="btn btn-gold btn-xs" data-music-search-source="auto">🎵 Canciones (Top Hits)</button>
-                  <button type="button" class="btn btn-glass btn-xs" data-music-search-source="youtube">▶️ YouTube Directo (Remixes / Todo)</button>
-                </div>
-                <div class="karaoke-search-row">
-                  <input class="input" id="music-search-input" type="search" placeholder="🔍 Busca canción, artista, remix o pega enlace de YouTube..." autocomplete="off" />
-                  <button type="submit" class="btn btn-cyan btn-sm">🔍 Buscar</button>
-                </div>
-                <div class="karaoke-search-hint">
-                  Búsqueda rápida por popularidad real (o cambia a <b>YouTube Directo</b> para cualquier remix, sesión o enlace con reproducción instantánea).
-                </div>
-              </form>
+              <!-- DJ Mode Switcher: Manual Search vs AI Mega Playlist -->
+              <div class="music-dj-tabs" id="music-dj-tabs">
+                <button type="button" class="btn btn-gold btn-xs active" data-music-dj-tab="search">🔍 Buscar canción</button>
+                <button type="button" class="btn btn-glass btn-xs" data-music-dj-tab="ai">🤖 IA Mega Playlist</button>
+              </div>
 
-              <div id="music-search-results" class="karaoke-catalog-results" style="display:none;"></div>
+              <!-- TAB 1: Manual Song Search -->
+              <div id="music-tab-search">
+                <form id="form-music-search" class="karaoke-search-box" style="margin-top:10px;">
+                  <div class="music-search-mode-bar" id="music-search-mode-bar">
+                    <button type="button" class="btn btn-gold btn-xs" data-music-search-source="auto">🎵 Canciones (Top Hits)</button>
+                    <button type="button" class="btn btn-glass btn-xs" data-music-search-source="youtube">▶️ YouTube Directo (Remixes / Todo)</button>
+                  </div>
+                  <div class="karaoke-search-row">
+                    <input class="input" id="music-search-input" type="search" placeholder="🔍 Busca canción, artista, remix o pega enlace de YouTube..." autocomplete="off" />
+                    <button type="submit" class="btn btn-cyan btn-sm">🔍 Buscar</button>
+                  </div>
+                  <div class="karaoke-search-hint">
+                    Búsqueda rápida por popularidad real (o cambia a <b>YouTube Directo</b> para cualquier remix, sesión o enlace con reproducción instantánea).
+                  </div>
+                </form>
+
+                <div id="music-search-results" class="karaoke-catalog-results" style="display:none;"></div>
+              </div>
+
+              <!-- TAB 2: AI DJ Mega Playlist Generator -->
+              <div id="music-tab-ai" class="ai-dj-panel" style="display:none;">
+                <form id="form-ai-playlist" class="form-grid" style="gap:10px;">
+                  <div class="ai-dj-header-row">
+                    <span style="font-size:0.8rem; font-weight:800; color:var(--gold-300); text-transform:uppercase; letter-spacing:0.05em;">
+                      🤖 ¿Cuántas canciones quieres?
+                    </span>
+                    <div class="ai-count-pills" id="ai-count-pills">
+                      <button type="button" class="btn btn-gold btn-xs" data-ai-count="10">10</button>
+                      <button type="button" class="btn btn-glass btn-xs" data-ai-count="25">25</button>
+                      <button type="button" class="btn btn-glass btn-xs" data-ai-count="50">50</button>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="ai-playlist-prompt" style="font-size:0.8rem; color:var(--text-secondary);">
+                      Pídeselo como a un amigo (artistas, estilos, décadas o mezcla en orden):
+                    </label>
+                    <textarea
+                      class="textarea"
+                      id="ai-playlist-prompt"
+                      rows="3"
+                      placeholder="Ej: Ponme unas cuantas de Desakato, después un par de Sons of Aguirre, algo de Marea y añade alguna de pop clásico español..."
+                      required
+                    ></textarea>
+                  </div>
+
+                  <div class="ai-prompt-chips">
+                    <button type="button" class="ai-chip-btn" data-ai-preset="Ponme pop rock de los 2000">🎸 Pop-Rock 2000</button>
+                    <button type="button" class="ai-chip-btn" data-ai-preset="Quiero unas cuantas canciones de Desakato, después un par de Sons of Aguirre, algo de Marea y añade alguna de pop clásico español">🤘 Rock + Pop clásico</button>
+                    <button type="button" class="ai-chip-btn" data-ai-preset="Reggaeton antiguo de los 2000 y hits actuales de fiesta">🔥 Reggaeton Fiesta</button>
+                    <button type="button" class="ai-chip-btn" data-ai-preset="Verbena española, pachangueo y temazos de Nochevieja para cantar todos">🎉 Verbena &amp; Hits</button>
+                  </div>
+
+                  <div class="ai-dj-actions-row">
+                    <label class="ai-shuffle-label">
+                      <input type="checkbox" id="ai-playlist-shuffle" />
+                      <span>🔀 Mezclar orden</span>
+                    </label>
+                    <button type="submit" class="btn btn-magenta btn-sm" id="btn-ai-generate">
+                      ✨ Generar 10 temazos y añadir a la cola
+                    </button>
+                  </div>
+                </form>
+
+                <div id="ai-dj-result-box" class="ai-result-summary" style="display:none;"></div>
+              </div>
 
               <!-- Shared Queue -->
               <div class="karaoke-list" id="music-party-queue" style="margin-top:12px;"></div>

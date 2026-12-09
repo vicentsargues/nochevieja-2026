@@ -30,6 +30,9 @@ const UPSTASH_TOKEN = (process.env.UPSTASH_REDIS_REST_TOKEN || '').trim();
 const UPSTASH_KEY = 'nochevieja_2026_db_v5';
 const SPOTIFY_CLIENT_ID = (process.env.SPOTIFY_CLIENT_ID || '').trim();
 const SPOTIFY_CLIENT_SECRET = (process.env.SPOTIFY_CLIENT_SECRET || '').trim();
+const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
+const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
+const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || '').trim();
 
 if (!fs.existsSync(PHOTOS_DIR)) {
   fs.mkdirSync(PHOTOS_DIR, { recursive: true });
@@ -482,11 +485,15 @@ async function resolveYouTubeIdViaWeb(queryText) {
   }
 }
 
+const resolvingYouTubeTrackIds = new Set();
+
 function resolveYouTubeIdForTrack(track) {
-  if (!track || track.youtubeId) return;
+  if (!track || track.youtubeId || resolvingYouTubeTrackIds.has(track.id)) return;
+  resolvingYouTubeTrackIds.add(track.id);
   const queryText = `${track.title} ${track.artist || ''} official audio`;
 
   const applyVid = (vid) => {
+    resolvingYouTubeTrackIds.delete(track.id);
     if (/^[a-zA-Z0-9_-]{11}$/.test(vid)) {
       const found = musicState.queue.find((t) => t.id === track.id);
       if (found && !found.youtubeId) {
@@ -509,12 +516,668 @@ function resolveYouTubeIdForTrack(track) {
             return;
           }
         }
-        resolveYouTubeIdViaWeb(queryText).then(applyVid);
+        resolveYouTubeIdViaWeb(queryText).then(applyVid).catch(() => resolvingYouTubeTrackIds.delete(track.id));
       }
     );
   } else {
-    resolveYouTubeIdViaWeb(queryText).then(applyVid);
+    resolveYouTubeIdViaWeb(queryText).then(applyVid).catch(() => resolvingYouTubeTrackIds.delete(track.id));
   }
+}
+
+function prefetchUpcomingYouTubeIds(ahead = 3) {
+  const q = musicState.queue || [];
+  if (!q.length) return;
+  const start = Math.max(0, Math.min(musicState.currentIndex || 0, q.length - 1));
+  const limit = Math.min(ahead, q.length);
+  for (let offset = 0; offset < limit; offset++) {
+    const idx = (start + offset) % q.length;
+    const tr = q[idx];
+    if (tr && !tr.youtubeId) {
+      resolveYouTubeIdForTrack(tr);
+    }
+  }
+}
+
+/* ---------- AI DJ Mega Playlist Generator (LLM + Smart Zero-Key Multi-Clause Engine) ---------- */
+const GENRE_ARTIST_SEEDS = [
+  {
+    id: 'pop_clasico_es',
+    label: 'Pop clásico español',
+    patterns: [/\bpop\b.*\bclasic/, /\bclasic.*\bpop\b/, /\bpop\b.*\b80/, /\bpop\b.*\b90/, /\bpop\s+espa[nñ]ol\b/, /\bclasicos?\s+espa[nñ]ol/],
+    artists: ['Mecano', 'Hombres G', 'Estopa', 'El Canto del Loco', 'La Oreja de Van Gogh', 'Loquillo', 'Alaska y Dinarama', 'Duncan Dhu', 'Joaquin Sabina', 'Jarabe de Palo', 'Pereza', 'Amaral', 'Fito y Fitipaldis', 'Nacha Pop', 'Radio Futura', 'Seguridad Social', 'La Union', 'Melendi']
+  },
+  {
+    id: 'pop_rock_2000',
+    label: 'Pop-Rock 2000s',
+    patterns: [/\bpop[\s-]*rock\b.*\b2000/, /\bpop[\s-]*rock\b/, /\b2000s?\b.*\b(rock|pop)\b/, /\b(rock|pop)\b.*\b2000/],
+    artists: ['El Canto del Loco', 'Pereza', 'Amaral', 'Estopa', 'Fito y Fitipaldis', 'La Oreja de Van Gogh', 'Melendi', 'Despistaos', 'Pignoise', 'M-Clan', 'La Fuga', 'Marea', 'Green Day', 'Blink-182', 'Avril Lavigne', 'The Killers', 'Linkin Park', 'Coldplay', 'Red Hot Chili Peppers', 'Arctic Monkeys']
+  },
+  {
+    id: 'rock_es',
+    label: 'Rock / Punk español',
+    patterns: [/\brock\b.*\bespa[nñ]ol/, /\bpunk\b/, /\brock\s+urbano\b/, /\brock\s+nacional\b/, /\brock\s+kalimotx/, /\bmetal\s+espa[nñ]ol/],
+    artists: ['Extremoduro', 'Marea', 'Desakato', 'Sons of Aguirre', 'La Fuga', 'Platero y Tu', 'Boikot', 'Ska-P', 'La Polla Records', 'Barricada', 'Robe', 'Fito y Fitipaldis', 'Los Suaves', 'Reincidentes', 'Kaotiko', 'Lendakaris Muertos', 'Heroes del Silencio', 'Sober']
+  },
+  {
+    id: 'reggaeton_viejo',
+    label: 'Reggaeton antiguo',
+    patterns: [/\breggaeton\b.*\b(viej|antigu|clasic|2000|old)/, /\bperreo\b.*\b(viej|antigu|clasic)/, /\bold\s+school\b.*\breggaeton/],
+    artists: ['Daddy Yankee', 'Don Omar', 'Wisin y Yandel', 'Tego Calderon', 'Hector El Father', 'Zion y Lennox', 'Plan B', 'Nicky Jam', 'Tito El Bambino', 'Calle 13', 'Alexis y Fido', 'Arcangel']
+  },
+  {
+    id: 'reggaeton_actual',
+    label: 'Reggaeton & Hits Fiesta',
+    patterns: [/\breggaeton\b/, /\bperreo\b/, /\burbano\b/, /\bhits?\s+actual/, /\btemazos?\s+actual/],
+    artists: ['Bad Bunny', 'Quevedo', 'Karol G', 'Feid', 'Rauw Alejandro', 'Myke Towers', 'Bizarrap', 'Rosalia', 'J Balvin', 'Ozuna', 'Mora', 'Saiko', 'Lola Indigo', 'Aitana', 'Vicco']
+  },
+  {
+    id: 'indie_es',
+    label: 'Indie español',
+    patterns: [/\bindie\b/],
+    artists: ['Vetusta Morla', 'Izal', 'Arde Bogota', 'Viva Suecia', 'Love of Lesbian', 'Lori Meyers', 'Supersubmarina', 'Leiva', 'Dorian', 'Shinova', 'Carolina Durante', 'Rigoberta Bandini', 'Sidonie', 'Miss Caffeina']
+  },
+  {
+    id: 'verbena',
+    label: 'Verbena & Pachangueo',
+    patterns: [/\bverbena\b/, /\bpachangueo\b/, /\bfiesta\s+espa[nñ]ol/, /\bnochevieja\b/, /\bguateque\b/],
+    artists: ['Camela', 'Estopa', 'King Africa', 'Raffaella Carra', 'Sonia y Selena', 'David Bisbal', 'Chayanne', 'Juan Magan', 'Pitbull', 'La Pegatina', 'Los Del Rio', 'Las Ketchup', 'Nino Bravo', 'Camilo Sesto', 'Mecano']
+  },
+  {
+    id: 'rumba_flamenco',
+    label: 'Rumba & Flamenquito',
+    patterns: [/\brumba\b/, /\bflamenc/, /\bflamenquit/],
+    artists: ['Estopa', 'El Barrio', 'Melendi', 'Fondo Flamenco', 'Los Delinqüentes', 'Andy y Lucas', 'Camela', 'Kiko Veneno', 'Gipsy Kings', 'Rosario', 'Ketama', 'Demarco Flamenco', 'Maka']
+  },
+  {
+    id: 'electronica_remember',
+    label: 'Remember & Electrónica',
+    patterns: [/\btechno\b/, /\belectronic/, /\bremember\b/, /\bdance\b/, /\bedm\b/, /\bhouse\b/, /\bmakina\b/],
+    artists: ['Avicii', 'David Guetta', 'Calvin Harris', 'Daft Punk', 'Safri Duo', 'Gigi D Agostino', 'Cascada', 'Vengaboys', 'Eiffel 65', 'Tiesto', 'Swedish House Mafia', 'Alice Deejay', 'Chimo Bayo', 'Martin Garrix']
+  },
+  {
+    id: 'rap_es',
+    label: 'Rap español',
+    patterns: [/\brap\b/, /\bhip[\s-]*hop\b/],
+    artists: ['Kase.O', 'Violadores del Verso', 'SFDK', 'Natos y Waor', 'Ayax y Prok', 'Nach', 'ToteKing', 'C. Tangana', 'Cruz Cafune', 'Delaossa', 'Trueno', 'Wos', 'Kaze', 'Falsalarma']
+  },
+  {
+    id: 'rock_int',
+    label: 'Rock internacional',
+    patterns: [/\brock\b/],
+    artists: ['Queen', 'AC/DC', 'Nirvana', 'Guns N Roses', 'Red Hot Chili Peppers', 'Arctic Monkeys', 'Green Day', 'Linkin Park', 'Bon Jovi', 'Foo Fighters', 'The Rolling Stones', 'Oasis', 'Blur', 'Metallica']
+  },
+  {
+    id: 'pop_int',
+    label: 'Pop internacional',
+    patterns: [/\bpop\b/],
+    artists: ['Dua Lipa', 'The Weeknd', 'Bruno Mars', 'Lady Gaga', 'Rihanna', 'Coldplay', 'Katy Perry', 'Michael Jackson', 'Madonna', 'ABBA', 'Shakira', 'Ed Sheeran', 'Taylor Swift', 'Harry Styles']
+  },
+  {
+    id: 'salsa_bachata',
+    label: 'Salsa & Bachata',
+    patterns: [/\bsalsa\b/, /\bbachata\b/, /\blatino\b/],
+    artists: ['Marc Anthony', 'Romeo Santos', 'Aventura', 'Juan Luis Guerra', 'Manuel Turizo', 'Prince Royce', 'Celia Cruz', 'Hector Lavoe', 'Ruben Blades', 'Gente de Zona']
+  }
+];
+
+function shuffleArray(arr) {
+  const copy = arr.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function fixCommonSpanishMusicTypos(text) {
+  return String(text || '')
+    .replace(/\bpoop\b/gi, 'pop')
+    .replace(/\bporp\b/gi, 'pop')
+    .replace(/\besopa[nñ]ol(a|es|as)?\b/gi, 'español$1')
+    .replace(/\bespanol(a|es|as)?\b/gi, 'español$1')
+    .replace(/\breguet[oó]n\b/gi, 'reggaeton')
+    .replace(/\breget[oó]n\b/gi, 'reggaeton')
+    .replace(/\bo\s+f\b/gi, 'of')
+    .replace(/\bcancio\s+es\b/gi, 'canciones')
+    .replace(/\bcancione\b/gi, 'canciones')
+    .replace(/\bquiro\b/gi, 'quiero')
+    .replace(/\bdespues\b/gi, 'después')
+    .replace(/\btambien\b/gi, 'también')
+    .replace(/\brok\b/gi, 'rock')
+    .replace(/\btekno\b/gi, 'techno')
+    .replace(/\bindi\b/gi, 'indie')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parsePromptClauses(rawPrompt) {
+  const fixed = fixCommonSpanishMusicTypos(rawPrompt);
+  // Split into natural Spanish sub-requests while preserving artist names like "Alaska y Dinarama" or "Wisin y Yandel"
+  const splitter = /(?:\s*[;,\n]\s*|\s+(?:y\s+)?(?:después|luego|también|además|añade|añádeme|mete|méteme|ponme|pon|seguido\s+de)\s+|\s+y\s+(?=(?:un\s+par|unas?\s+cuantas?|varias?|muchas?|algunas?|algo|un\s+poco|más|otras?|\d+|pop|rock|punk|metal|reggaeton|perreo|indie|verbena|pachangueo|techno|electr[oó]nic|remember|rap|hip[\s-]*hop|rumba|flamenc|salsa|bachata|hits?|temazos?|cl[aá]sicos?)\b))/i;
+  const rawParts = fixed.split(splitter).map((s) => s.trim()).filter(Boolean);
+
+  const clauses = [];
+  for (const part of rawParts) {
+    let text = part
+      .replace(/^(?:hola\s*,?\s*)?(?:por\s+favor\s*,?\s*)?(?:quiero\s+que\s+(?:me\s+)?)?(?:puedas?\s+)?(?:ponme|póngame|pongas|ponga|añade|añádeme|añadas|mete|méteme|genera|genérame|hazme|crea|dame|busca|búscame)\s+/i, '')
+      .replace(/^(?:y\s+|con\s+|también\s+|después\s+|luego\s+|además\s+)+/i, '')
+      .trim();
+
+    if (!text || text.length < 2) continue;
+
+    let exactCount = null;
+    let weight = 1.5;
+
+    const numMatch = text.match(/^(?:unas?\s+)?(\d{1,2})\s+(?:canciones?\s+|temas?\s+|temazos?\s+)?(?:de\s+)?/i);
+    if (numMatch) {
+      exactCount = Math.max(1, Math.min(50, Number(numMatch[1])));
+      text = text.slice(numMatch[0].length);
+    } else if (/^un\s+par\b/i.test(text)) {
+      exactCount = 2;
+      text = text.replace(/^un\s+par\s+(?:de\s+)?(?:canciones?\s+|temas?\s+|temazos?\s+)?(?:de\s+)?/i, '');
+    } else if (/^(?:dos)\s+(?:canciones?|temas?|temazos?|de)\b/i.test(text)) {
+      exactCount = 2;
+      text = text.replace(/^dos\s+(?:canciones?\s+|temas?\s+|temazos?\s+)?(?:de\s+)?/i, '');
+    } else if (/^(?:tres)\s+(?:canciones?|temas?|temazos?|de)\b/i.test(text)) {
+      exactCount = 3;
+      text = text.replace(/^tres\s+(?:canciones?\s+|temas?\s+|temazos?\s+)?(?:de\s+)?/i, '');
+    } else if (/^(?:cuatro)\s+(?:canciones?|temas?|temazos?|de)\b/i.test(text)) {
+      exactCount = 4;
+      text = text.replace(/^cuatro\s+(?:canciones?\s+|temas?\s+|temazos?\s+)?(?:de\s+)?/i, '');
+    } else if (/^(?:cinco)\s+(?:canciones?|temas?|temazos?|de)\b/i.test(text)) {
+      exactCount = 5;
+      text = text.replace(/^cinco\s+(?:canciones?\s+|temas?\s+|temazos?\s+)?(?:de\s+)?/i, '');
+    } else if (/^(?:una\s+sola|un\s+tema|una\s+canci[oó]n)\b/i.test(text)) {
+      exactCount = 1;
+      text = text.replace(/^(?:una\s+sola|un\s+tema|una\s+canci[oó]n)\s+(?:de\s+)?/i, '');
+    } else if (/^(?:much[ao]s?|bastantes?|sobre\s+todo)\b/i.test(text)) {
+      weight = 3.0;
+      text = text.replace(/^(?:much[ao]s?|bastantes?|sobre\s+todo)\s+(?:canciones?\s+|temas?\s+|temazos?\s+)?(?:de\s+)?/i, '');
+    } else if (/^(?:unas?\s+cuantas?|varias?|varios)\b/i.test(text)) {
+      weight = 2.4;
+      text = text.replace(/^(?:unas?\s+cuantas?|varias?|varios)\s+(?:canciones?\s+|temas?\s+|temazos?\s+)?(?:de\s+)?/i, '');
+    } else if (/^(?:algo|un\s+poco|alguna|algunas|alguno|algunos)\b/i.test(text)) {
+      weight = 1.25;
+      text = text.replace(/^(?:algo|un\s+poco|algunas?|algunos?)\s+(?:as[ií]\s+)?(?:como\s+)?(?:canciones?\s+|temas?\s+|temazos?\s+)?(?:de\s+)?/i, '');
+    }
+
+    // Strip remaining Spanish filler words at start/end
+    text = text
+      .replace(/^(?:canciones?|temas?|temazos?|m[uú]sica|playlist|algo|as[ií]|como|tipo|estilo|del?\s+estilo|rollo|del?\s+rollo)\s+(?:de\s+)?/i, '')
+      .replace(/^(?:de\s+|del\s+|la\s+|el\s+)/i, '')
+      .replace(/\s+(?:por\s+favor|pls|please|gracias)$/i, '')
+      .trim();
+
+    if (text.length >= 2) {
+      clauses.push({ query: text, exactCount, weight });
+    }
+  }
+
+  if (!clauses.length) {
+    clauses.push({ query: fixed, exactCount: null, weight: 1 });
+  }
+  return clauses;
+}
+
+function allocateClauseCounts(clauses, totalCount) {
+  const n = clauses.length;
+  const allocated = new Array(n).fill(0);
+  let remaining = totalCount;
+
+  // 1. Honor exact counts first (scaling down only if user asked for more exact items than totalCount)
+  const exactIndices = [];
+  let exactSum = 0;
+  clauses.forEach((c, i) => {
+    if (c.exactCount != null) {
+      exactIndices.push(i);
+      exactSum += c.exactCount;
+    }
+  });
+
+  const flexIndices = clauses.map((_, i) => i).filter((i) => clauses[i].exactCount == null);
+
+  if (exactIndices.length > 0) {
+    const reserveForFlex = flexIndices.length;
+    const maxForExact = Math.max(1, totalCount - reserveForFlex);
+    if (exactSum <= maxForExact) {
+      exactIndices.forEach((i) => {
+        allocated[i] = clauses[i].exactCount;
+        remaining -= allocated[i];
+      });
+    } else {
+      exactIndices.forEach((i) => {
+        allocated[i] = Math.max(1, Math.round((clauses[i].exactCount / exactSum) * maxForExact));
+        remaining -= allocated[i];
+      });
+    }
+  }
+
+  // 2. Distribute remaining across flexible clauses by weight
+  if (flexIndices.length > 0 && remaining > 0) {
+    const totalWeight = flexIndices.reduce((acc, i) => acc + (clauses[i].weight || 1), 0);
+    let assigned = 0;
+    const fracs = flexIndices.map((i) => {
+      const ideal = (clauses[i].weight / totalWeight) * remaining;
+      const base = Math.max(1, Math.floor(ideal));
+      allocated[i] = base;
+      assigned += base;
+      return { i, frac: ideal - Math.floor(ideal) };
+    });
+
+    let diff = remaining - assigned;
+    if (diff > 0) {
+      fracs.sort((a, b) => b.frac - a.frac);
+      for (let k = 0; k < diff; k++) {
+        allocated[fracs[k % fracs.length].i]++;
+      }
+    } else if (diff < 0) {
+      fracs.sort((a, b) => a.frac - b.frac);
+      for (let k = 0; k < -diff; k++) {
+        const idx = fracs[k % fracs.length].i;
+        if (allocated[idx] > 1) allocated[idx]--;
+      }
+    }
+  } else if (remaining > 0) {
+    // All clauses were exact but summed to less than totalCount -> distribute remainder cleanly
+    for (let k = 0; k < remaining; k++) {
+      allocated[k % n]++;
+    }
+  }
+
+  return clauses.map((c, i) => ({ ...c, targetCount: Math.max(1, allocated[i]) }));
+}
+
+function matchGenreSeed(clauseQuery) {
+  const norm = normalizeSearchKey(clauseQuery);
+  for (const g of GENRE_ARTIST_SEEDS) {
+    if (g.patterns.some((re) => re.test(norm))) {
+      return g;
+    }
+  }
+  return null;
+}
+
+async function fetchDeezerArtistTopTracks(artistQuery, limit = 10) {
+  try {
+    const arResp = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artistQuery)}&limit=5`);
+    if (!arResp.ok) return { artistName: '', tracks: [] };
+    const arData = await arResp.json();
+    const candidates = Array.isArray(arData && arData.data) ? arData.data : [];
+    if (!candidates.length) return { artistName: '', tracks: [] };
+
+    const qNorm = normalizeSearchKey(artistQuery);
+    const qWords = qNorm.split(' ').filter(Boolean);
+    let bestArtist = null;
+    for (const c of candidates) {
+      const aNorm = normalizeSearchKey(c.name || '');
+      if (!aNorm) continue;
+      const exactOrContains = aNorm === qNorm || aNorm.includes(qNorm) || qNorm.includes(aNorm);
+      const wordOverlap = qWords.length > 0 && qWords.every((w) => aNorm.includes(w));
+      if (exactOrContains || wordOverlap) {
+        bestArtist = c;
+        break;
+      }
+    }
+    if (!bestArtist) return { artistName: '', tracks: [] };
+
+    const topLimit = Math.min(Math.max(limit * 2, 15), 50);
+    const topResp = await fetch(`https://api.deezer.com/artist/${bestArtist.id}/top?limit=${topLimit}`);
+    if (!topResp.ok) return { artistName: bestArtist.name, tracks: [] };
+    const topData = await topResp.json();
+    const items = Array.isArray(topData && topData.data) ? topData.data : [];
+    const seen = new Set();
+    const tracks = [];
+    for (const t of items) {
+      if (!t || !t.title) continue;
+      const artist = (t.artist && t.artist.name) || bestArtist.name;
+      const key = `${normalizeSearchKey(t.title)}|${normalizeSearchKey(artist)}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      tracks.push({
+        title: t.title,
+        artist,
+        artwork: (t.album && (t.album.cover_medium || t.album.cover)) || bestArtist.picture_medium || '',
+        previewUrl: t.preview || '',
+        spotifyUrl: `https://open.spotify.com/search/${encodeURIComponent(`${t.title} ${artist}`)}`,
+        youtubeId: ''
+      });
+    }
+    return { artistName: bestArtist.name, tracks };
+  } catch (_) {
+    return { artistName: '', tracks: [] };
+  }
+}
+
+async function fetchGenreSeedTracks(genreSeed, count, globalSeen) {
+  const pickedArtists = shuffleArray(genreSeed.artists);
+  const perArtist = count <= 10 ? 1 : count <= 25 ? 2 : 4;
+  const neededArtists = pickedArtists.slice(0, Math.min(pickedArtists.length, Math.max(count + 2, 12)));
+
+  const results = [];
+  const batchSize = 6;
+  for (let i = 0; i < neededArtists.length && results.length < count; i += batchSize) {
+    const chunk = neededArtists.slice(i, i + batchSize);
+    const fetched = await Promise.all(chunk.map((a) => fetchDeezerArtistTopTracks(a, perArtist + 3)));
+    for (const res of fetched) {
+      if (!res.tracks.length) continue;
+      // Pick from top hits with slight variety so repeated generations stay fresh
+      const pool = shuffleArray(res.tracks.slice(0, Math.min(res.tracks.length, 6)));
+      let addedForArtist = 0;
+      for (const tr of pool) {
+        const k = `${normalizeSearchKey(tr.title)}|${normalizeSearchKey(tr.artist)}`;
+        if (globalSeen.has(k)) continue;
+        globalSeen.add(k);
+        results.push(tr);
+        addedForArtist++;
+        if (addedForArtist >= perArtist || results.length >= count) break;
+      }
+      if (results.length >= count) break;
+    }
+  }
+  return results;
+}
+
+async function fetchDeezerMultiPlaylistTracks(query, count, globalSeen) {
+  try {
+    const plResp = await fetch(`https://api.deezer.com/search/playlist?q=${encodeURIComponent(query)}&limit=5`);
+    if (!plResp.ok) return [];
+    const plData = await plResp.json();
+    const playlists = Array.isArray(plData && plData.data) ? plData.data.slice(0, 3) : [];
+    if (!playlists.length) return [];
+
+    const tracksLists = await Promise.all(
+      playlists.map((p) =>
+        fetch(`https://api.deezer.com/playlist/${p.id}/tracks?limit=40`)
+          .then((r) => (r.ok ? r.json() : { data: [] }))
+          .then((d) => (Array.isArray(d && d.data) ? d.data : []))
+          .catch(() => [])
+      )
+    );
+
+    const combined = shuffleArray(tracksLists.flat());
+    const artistCount = new Map();
+    const out = [];
+    const maxPerArtist = count <= 15 ? 1 : 2;
+
+    for (const t of combined) {
+      if (!t || !t.title) continue;
+      const artist = (t.artist && t.artist.name) || 'Artista';
+      const aKey = normalizeSearchKey(artist);
+      if ((artistCount.get(aKey) || 0) >= maxPerArtist) continue;
+      const k = `${normalizeSearchKey(t.title)}|${aKey}`;
+      if (globalSeen.has(k)) continue;
+      globalSeen.add(k);
+      artistCount.set(aKey, (artistCount.get(aKey) || 0) + 1);
+      out.push({
+        title: t.title,
+        artist,
+        artwork: (t.album && (t.album.cover_medium || t.album.cover)) || '',
+        previewUrl: t.preview || '',
+        spotifyUrl: `https://open.spotify.com/search/${encodeURIComponent(`${t.title} ${artist}`)}`,
+        youtubeId: ''
+      });
+      if (out.length >= count) break;
+    }
+    return out;
+  } catch (_) {
+    return [];
+  }
+}
+
+async function callLLMForPlaylist(prompt, count) {
+  const sysPrompt = `Eres un DJ experto en música de fiesta en España y del mundo.
+El usuario te dará una petición en lenguaje coloquial (puede tener faltas de ortografía).
+Devuelve ÚNICAMENTE un JSON válido con el formato:
+{"songs":[{"title":"Nombre exacto de la canción","artist":"Artista exacto"}]}
+Reglas estrictas:
+1. Devuelve EXACTAMENTE ${count} canciones reales, famosas y muy disfrutables (nada de inventar canciones).
+2. Respeta escrupulosamente las cantidades, proporciones, artistas, géneros y orden que pida el usuario (ej. "un par de X" = 2 de X; "después..." = en ese orden).
+3. No repitas ninguna canción.
+4. Corrige mentalmente faltas de ortografía del usuario (ej. "poop clasico esopañol" = pop clásico español, "sons o f aguirre" = Sons of Aguirre).`;
+
+  const userMsg = `Genera una playlist de EXACTAMENTE ${count} canciones para esta petición:\n"${prompt}"`;
+
+  // 1. Google Gemini (free tier via GEMINI_API_KEY)
+  if (GEMINI_API_KEY) {
+    try {
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: `${sysPrompt}\n\n${userMsg}` }] }],
+            generationConfig: {
+              temperature: 0.7,
+              responseMimeType: 'application/json'
+            }
+          })
+        }
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = JSON.parse(rawText);
+        if (parsed && Array.isArray(parsed.songs) && parsed.songs.length > 0) {
+          return { engine: 'gemini', songs: parsed.songs.slice(0, count) };
+        }
+      }
+    } catch (e) {
+      console.warn('[AI DJ] Gemini fallback:', e.message);
+    }
+  }
+
+  // 2. Groq (free tier via GROQ_API_KEY)
+  if (GROQ_API_KEY) {
+    try {
+      const resp = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${GROQ_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          temperature: 0.7,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: sysPrompt },
+            { role: 'user', content: userMsg }
+          ]
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const rawText = data?.choices?.[0]?.message?.content || '';
+        const parsed = JSON.parse(rawText);
+        if (parsed && Array.isArray(parsed.songs) && parsed.songs.length > 0) {
+          return { engine: 'groq', songs: parsed.songs.slice(0, count) };
+        }
+      }
+    } catch (e) {
+      console.warn('[AI DJ] Groq fallback:', e.message);
+    }
+  }
+
+  // 3. OpenAI (OPENAI_API_KEY)
+  if (OPENAI_API_KEY) {
+    try {
+      const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${OPENAI_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini',
+          temperature: 0.7,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: sysPrompt },
+            { role: 'user', content: userMsg }
+          ]
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const rawText = data?.choices?.[0]?.message?.content || '';
+        const parsed = JSON.parse(rawText);
+        if (parsed && Array.isArray(parsed.songs) && parsed.songs.length > 0) {
+          return { engine: 'openai', songs: parsed.songs.slice(0, count) };
+        }
+      }
+    } catch (e) {
+      console.warn('[AI DJ] OpenAI fallback:', e.message);
+    }
+  }
+
+  return null;
+}
+
+async function resolveTrackMetadataQuick(title, artist) {
+  try {
+    const res = await searchMusicUnified(`${title} ${artist}`, 'auto', 3);
+    if (res && Array.isArray(res.results) && res.results.length > 0) {
+      const hit = res.results[0];
+      return {
+        title: hit.title || title,
+        artist: hit.artist || artist,
+        artwork: hit.artwork || '',
+        previewUrl: hit.previewUrl || '',
+        spotifyUrl: hit.spotifyUrl || `https://open.spotify.com/search/${encodeURIComponent(`${title} ${artist}`)}`,
+        youtubeId: hit.youtubeId || ''
+      };
+    }
+  } catch (_) {}
+  return {
+    title,
+    artist,
+    artwork: '',
+    previewUrl: '',
+    spotifyUrl: `https://open.spotify.com/search/${encodeURIComponent(`${title} ${artist}`)}`,
+    youtubeId: ''
+  };
+}
+
+async function generateAiMegaPlaylist(prompt, requestedCount, shuffle = false, existingQueue = []) {
+  const count = [10, 25, 50].includes(Number(requestedCount))
+    ? Number(requestedCount)
+    : Math.max(1, Math.min(50, Number(requestedCount) || 10));
+
+  const globalSeen = new Set();
+  for (const t of existingQueue || []) {
+    globalSeen.add(`${normalizeSearchKey(t.title)}|${normalizeSearchKey(t.artist)}`);
+  }
+
+  // Tier 1: Real LLM if API key is configured
+  const llmRes = await callLLMForPlaylist(prompt, count);
+  if (llmRes && llmRes.songs.length > 0) {
+    const resolved = [];
+    const batchSize = 6;
+    for (let i = 0; i < llmRes.songs.length; i += batchSize) {
+      const chunk = llmRes.songs.slice(i, i + batchSize);
+      const batch = await Promise.all(
+        chunk.map((s) => resolveTrackMetadataQuick(String(s.title || '').trim(), String(s.artist || '').trim() || 'Artista'))
+      );
+      for (const tr of batch) {
+        if (!tr.title) continue;
+        const k = `${normalizeSearchKey(tr.title)}|${normalizeSearchKey(tr.artist)}`;
+        if (globalSeen.has(k)) continue;
+        globalSeen.add(k);
+        resolved.push(tr);
+      }
+    }
+    const finalList = shuffle ? shuffleArray(resolved) : resolved;
+    return {
+      engine: llmRes.engine,
+      breakdown: [`IA ${llmRes.engine.toUpperCase()} (${finalList.length} temas)`],
+      tracks: finalList.slice(0, count)
+    };
+  }
+
+  // Tier 2: Built-in Zero-Key Smart Spanish Multi-Clause DJ Engine
+  const rawClauses = parsePromptClauses(prompt);
+  const plannedClauses = allocateClauseCounts(rawClauses, count);
+  const allTracks = [];
+  const breakdown = [];
+
+  for (const clause of plannedClauses) {
+    const need = clause.targetCount;
+    let picked = [];
+    let label = clause.query;
+
+    // A) Check curated Spanish/Party genre seeds first (prevents off-genre playlist spam)
+    const genreSeed = matchGenreSeed(clause.query);
+    if (genreSeed) {
+      label = genreSeed.label;
+      picked = await fetchGenreSeedTracks(genreSeed, need, globalSeen);
+    }
+
+    // B) Otherwise try exact artist top tracks (e.g. Desakato, Sons of Aguirre, Marea, Estopa...)
+    if (picked.length < need && !genreSeed) {
+      const artistRes = await fetchDeezerArtistTopTracks(clause.query, need + 4);
+      if (artistRes.tracks.length > 0) {
+        label = artistRes.artistName || clause.query;
+        // Take top hits with subtle shuffle inside top pool so every generation feels alive
+        const topPool = artistRes.tracks.slice(0, Math.max(need + 5, 10));
+        const ordered = need >= topPool.length ? topPool : topPool.slice(0, Math.ceil(need * 0.6)).concat(shuffleArray(topPool.slice(Math.ceil(need * 0.6))));
+        for (const tr of ordered) {
+          const k = `${normalizeSearchKey(tr.title)}|${normalizeSearchKey(tr.artist)}`;
+          if (globalSeen.has(k)) continue;
+          globalSeen.add(k);
+          picked.push(tr);
+          if (picked.length >= need) break;
+        }
+      }
+    }
+
+    // C) Multi-playlist search fallback for niche styles/eras/themes
+    if (picked.length < need) {
+      const extra = await fetchDeezerMultiPlaylistTracks(clause.query, need - picked.length, globalSeen);
+      picked.push(...extra);
+    }
+
+    // D) Direct unified track search fallback (Spotify / Deezer / YouTube)
+    if (picked.length < need) {
+      const direct = await searchMusicUnified(clause.query, 'auto', Math.min(15, (need - picked.length) + 4));
+      for (const tr of (direct.results || [])) {
+        const k = `${normalizeSearchKey(tr.title)}|${normalizeSearchKey(tr.artist)}`;
+        if (globalSeen.has(k)) continue;
+        globalSeen.add(k);
+        picked.push({
+          title: tr.title,
+          artist: tr.artist,
+          artwork: tr.artwork || '',
+          previewUrl: tr.previewUrl || '',
+          spotifyUrl: tr.spotifyUrl || `https://open.spotify.com/search/${encodeURIComponent(`${tr.title} ${tr.artist}`)}`,
+          youtubeId: tr.youtubeId || ''
+        });
+        if (picked.length >= need) break;
+      }
+    }
+
+    if (picked.length > 0) {
+      breakdown.push(`${label} (${picked.length})`);
+      allTracks.push(...picked);
+    }
+  }
+
+  // If any clause yielded fewer tracks than needed, top up cleanly using the first clause/genre so user gets exact count
+  if (allTracks.length < count && plannedClauses.length > 0) {
+    const deficit = count - allTracks.length;
+    const extra = await fetchDeezerMultiPlaylistTracks(fixCommonSpanishMusicTypos(prompt), deficit, globalSeen);
+    if (extra.length) {
+      allTracks.push(...extra);
+      breakdown.push(`Extra (${extra.length})`);
+    }
+  }
+
+  const finalList = shuffle ? shuffleArray(allTracks) : allTracks;
+  return {
+    engine: 'smart-dj',
+    breakdown,
+    tracks: finalList.slice(0, count)
+  };
 }
 
 /* ---------- Shared Live Photo Wall & Google Drive Sync ---------- */
@@ -1155,9 +1818,72 @@ const server = http.createServer(async (req, res) => {
       }
 
       broadcastMusicState('state', !silent);
+      if (action === 'next' || action === 'prev' || action === 'jump' || action === 'play') {
+        prefetchUpcomingYouTubeIds(3);
+      }
       sendJson(res, 200, { ok: true, state: musicState });
     } catch (e) {
       sendJson(res, 400, { error: e.message });
+    }
+    return;
+  }
+
+  /* ---- API: AI DJ Mega Playlist Generator (10 / 25 / 50 songs -> shared queue) ---- */
+  if (pathname === '/api/music/ai-playlist' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const prompt = String(body.prompt || '').trim();
+      const count = [10, 25, 50].includes(Number(body.count)) ? Number(body.count) : 10;
+      const shuffle = Boolean(body.shuffle);
+      const actor = String(body.actor || 'Invitado').trim().slice(0, 60);
+
+      if (prompt.length < 3) {
+        sendJson(res, 400, { error: 'Escribe qué tipo de música o artistas quieres en tu playlist.' });
+        return;
+      }
+
+      const generated = await generateAiMegaPlaylist(prompt, count, shuffle, musicState.queue);
+      if (!generated.tracks.length) {
+        sendJson(res, 404, { error: 'No encontré canciones para esa descripción. Prueba indicando algún artista o género.' });
+        return;
+      }
+
+      const nowStr = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+      const wasEmpty = musicState.queue.length === 0;
+      const newTracks = generated.tracks.map((tr, i) => ({
+        id: `ai-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 5)}`,
+        title: tr.title,
+        artist: tr.artist || 'Artista',
+        artwork: tr.artwork || '',
+        previewUrl: tr.previewUrl || '',
+        spotifyUrl: tr.spotifyUrl || `https://open.spotify.com/search/${encodeURIComponent(`${tr.title} ${tr.artist || ''}`)}`,
+        youtubeId: tr.youtubeId || '',
+        addedBy: `🤖 ${actor}`,
+        addedAt: nowStr
+      }));
+
+      musicState.queue.push(...newTracks);
+      if (wasEmpty && musicState.queue.length > 0) {
+        musicState.currentIndex = 0;
+        musicState.isPlaying = true;
+      }
+      musicState.lastActionBy = actor;
+      musicState.lastActionText = `generó ${newTracks.length} temazos con IA DJ 🤖`;
+      broadcastMusicState('state', true);
+
+      // Prefetch current + next 2 tracks right away (rest resolve lazily as queue advances!)
+      prefetchUpcomingYouTubeIds(3);
+
+      sendJson(res, 200, {
+        ok: true,
+        engine: generated.engine,
+        addedCount: newTracks.length,
+        breakdown: generated.breakdown,
+        tracks: newTracks,
+        state: musicState
+      });
+    } catch (e) {
+      sendJson(res, 500, { error: e.message || 'Error generando playlist' });
     }
     return;
   }
