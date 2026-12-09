@@ -371,20 +371,12 @@
   }
 
   function renderHomeBadges() {
-    const donePlans = state.schedule.filter((p) => p.status === 'done').length;
     const totalPending = state.pendingDrinks.filter((d) => d.status === 'pending').length;
-    const totalVotes = state.cocktails.reduce((acc, c) => acc + (c.votes ? c.votes.length : 0), 0);
-    const confirmed = state.guests.filter((g) => g.rsvp === 'confirmed').length;
-
-    const planB = document.getElementById('home-badge-plan');
     const drinkB = document.getElementById('home-badge-drinks');
-    const cockB = document.getElementById('home-badge-cocktails');
-    const vipB = document.getElementById('home-badge-vip');
-
-    if (planB) planB.textContent = `${donePlans}/${state.schedule.length}`;
-    if (drinkB) drinkB.textContent = `${totalPending} pendiente${totalPending === 1 ? '' : 's'}`;
-    if (cockB) cockB.textContent = totalVotes > 0 ? `${totalVotes} voto${totalVotes === 1 ? '' : 's'}` : `${state.cocktails.length} cócteles`;
-    if (vipB) vipB.textContent = `${confirmed}/${state.guests.length} VIPs`;
+    if (drinkB) {
+      drinkB.textContent = totalPending > 0 ? `🍻 ${totalPending} TRG` : '0 TRG';
+      drinkB.className = totalPending > 0 ? 'badge badge-magenta' : 'badge badge-muted';
+    }
   }
 
   function renderNavUser() {
@@ -419,15 +411,17 @@
     nameEl.textContent = getShortName(user.name);
     ptsEl.textContent = `${user.points || 0} pts`;
 
+    badgeEl.style.display = 'inline-flex';
+    badgeEl.textContent = `🍻 ${pending.length} TRG`;
+    badgeEl.title = `${pending.length} trago${pending.length === 1 ? '' : 's'} pendiente${pending.length === 1 ? '' : 's'}`;
+    badgeEl.classList.toggle('is-zero', pending.length === 0);
+
     if (pending.length > 0) {
-      badgeEl.style.display = 'inline-flex';
-      badgeEl.textContent = `🍻 ${pending.length}`;
       if (mobileBadgeEl) {
         mobileBadgeEl.style.display = 'grid';
         mobileBadgeEl.textContent = String(pending.length);
       }
     } else {
-      badgeEl.style.display = 'none';
       if (mobileBadgeEl) mobileBadgeEl.style.display = 'none';
     }
   }

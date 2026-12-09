@@ -1754,6 +1754,7 @@ input[type="range"] {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  font-family: var(--font-mono);
   background: var(--magenta-500);
   color: #fff;
   font-size: 0.72rem;
@@ -1762,6 +1763,15 @@ input[type="range"] {
   border-radius: var(--radius-pill);
   box-shadow: 0 0 12px rgba(255, 77, 148, 0.65);
   animation: wiggle 2.2s ease-in-out infinite;
+}
+
+.pending-dot-badge.is-zero {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+  animation: none;
+  font-weight: 700;
 }
 
 /* Vicen Sargues blatantly glazed creator card */
@@ -2699,6 +2709,10 @@ input[type="range"] {
   display: none;
 }
 
+.hero-luxury .hero-subtitle {
+  margin-bottom: 0;
+}
+
 /* Home Bento Navigation Hub */
 .home-hub-header {
   margin: 28px 0 16px;
@@ -2997,7 +3011,10 @@ input[type="range"] {
   }
 
   .home-tile-title {
-    font-size: 0.94rem;
+    font-size: 0.84rem;
+    letter-spacing: -0.01em;
+    max-width: 100%;
+    overflow-wrap: break-word;
   }
 
   .home-tile-sub {
@@ -3062,6 +3079,12 @@ input[type="range"] {
     height: 34px;
     padding: 6px;
     font-size: 0.88rem;
+  }
+}
+
+@media (max-width: 440px) {
+  .brand-text {
+    display: none;
   }
 }
 
