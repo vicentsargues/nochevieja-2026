@@ -10,7 +10,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const {
   isValidUltraStarTxt,
   convertTxtToAllKaraokeSong,
@@ -18,9 +18,28 @@ const {
   fetchUsdbSongTxtAndMeta
 } = require('./lib/usdb-ultrastar');
 
+// Load local .env file if present (never overrides already-set process.env)
+try {
+  const envFile = path.join(__dirname, '.env');
+  if (fs.existsSync(envFile)) {
+    for (const line of fs.readFileSync(envFile, 'utf-8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+      if (m && !process.env[m[1]]) {
+        process.env[m[1]] = m[2].replace(/^["']|["']$/g, '').trim();
+      }
+    }
+  }
+} catch (_) {}
+
 const PORT = Number(process.env.PORT || 8080);
 const ROOT_DIR = __dirname;
+const ALLKARAOKE_SONGS_DIR = (process.env.ALLKARAOKE_SONGS_DIR || '').trim();
+const ALLKARAOKE_PUBLIC_URL = (process.env.ALLKARAOKE_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+const ULTRASINGER_PYTHON = (process.env.ULTRASINGER_PYTHON || '').trim();
+const ULTRASINGER_SCRIPT = (process.env.ULTRASINGER_SCRIPT || '').trim();
+const ULTRASINGER_WORK_DIR = (process.env.ULTRASINGER_WORK_DIR || path.join(os.tmpdir(), 'nochevieja-ultrasinger')).trim();
 const SINGSTAR_INDEX_PATHS = [
+  ...(ALLKARAOKE_SONGS_DIR ? [path.join(ALLKARAOKE_SONGS_DIR, 'index.json')] : []),
   path.join(ROOT_DIR, 'singstar-local', 'public', 'songs', 'index.json'),
   path.join(ROOT_DIR, 'data', 'singstar-catalog.json')
 ];
@@ -159,6 +178,99 @@ function saveCustomUltraStarSongs(skipCloud = false) {
   if (!skipCloud) scheduleCloudDbSave();
 }
 
+function isAllKaraokeDirectSyncEnabled() {
+  return Boolean(ALLKARAOKE_SONGS_DIR && fs.existsSync(ALLKARAOKE_SONGS_DIR));
+}
+
+function isAiUltraSingerAvailable() {
+  return Boolean(
+    ULTRASINGER_PYTHON &&
+    ULTRASINGER_SCRIPT &&
+    fs.existsSync(ULTRASINGER_PYTHON) &&
+    fs.existsSync(ULTRASINGER_SCRIPT)
+  );
+}
+
+function syncCustomSongToAllKaraokeDir(rec) {
+  if (!isAllKaraokeDirectSyncEnabled() || !rec || !rec.id || !rec.txt) return false;
+  try {
+    const safeId = String(rec.id).replace(/[^a-z0-9-_]/gi, '-');
+    const txtPath = path.join(ALLKARAOKE_SONGS_DIR, `${safeId}.txt`);
+    fs.writeFileSync(txtPath, rec.txt, 'utf-8');
+
+    const indexPath = path.join(ALLKARAOKE_SONGS_DIR, 'index.json');
+    if (fs.existsSync(indexPath)) {
+      const converted = convertTxtToAllKaraokeSong(rec.txt, {
+        overrideVideo: rec.video || '',
+        fixSpanish: false,
+        sourceUrl: rec.sourceUrl || ''
+      });
+      const s = converted.song;
+      const list = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
+      if (Array.isArray(list)) {
+        const searchKey = `${s.artist || ''}${s.title || ''}`
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]/g, '');
+        const existingIdx = list.findIndex((x) => x && x.id === safeId);
+        const maxShortId = list.reduce((m, x) => Math.max(m, Number(x && x.shortId) || 0), 90000);
+        const entry = {
+          id: safeId,
+          title: s.title || rec.title || 'Sin título',
+          artist: s.artist || rec.artist || 'Artista',
+          video: s.video || rec.video || '',
+          language: Array.isArray(s.language) && s.language.length ? s.language : ['Spanish'],
+          bpm: Number(s.bpm) || 240,
+          gap: Number(s.gap) || 0,
+          year: String(s.year || rec.year || '2026'),
+          lastUpdate: new Date().toISOString(),
+          genre: s.genre || rec.genre || 'Nochevieja 2026',
+          volume: 0.5,
+          author: rec.addedBy ? `Nochevieja (${rec.addedBy})` : 'Nochevieja 2026',
+          sourceUrl: rec.sourceUrl || '',
+          tracks: Array.isArray(s.tracks) && s.tracks.length ? s.tracks.map(() => ({ start: 0 })) : [{ start: 0 }],
+          shortId: existingIdx >= 0 && list[existingIdx].shortId ? list[existingIdx].shortId : maxShortId + 1,
+          tracksCount: Array.isArray(s.tracks) && s.tracks.length ? s.tracks.length : 1,
+          search: searchKey,
+          local: false
+        };
+        if (existingIdx >= 0) {
+          list[existingIdx] = entry;
+        } else {
+          list.unshift(entry);
+        }
+        fs.writeFileSync(indexPath, JSON.stringify(list), 'utf-8');
+        singstarLoadedAt = 0;
+      }
+    }
+    return true;
+  } catch (err) {
+    console.warn('[AllKaraoke Direct Sync] Error escribiendo canción:', err.message);
+    return false;
+  }
+}
+
+function removeCustomSongFromAllKaraokeDir(id) {
+  if (!isAllKaraokeDirectSyncEnabled() || !id) return;
+  try {
+    const safeId = String(id).replace(/[^a-z0-9-_]/gi, '-');
+    const txtPath = path.join(ALLKARAOKE_SONGS_DIR, `${safeId}.txt`);
+    if (fs.existsSync(txtPath)) fs.unlinkSync(txtPath);
+    const indexPath = path.join(ALLKARAOKE_SONGS_DIR, 'index.json');
+    if (fs.existsSync(indexPath)) {
+      const list = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
+      if (Array.isArray(list)) {
+        const filtered = list.filter((x) => x && x.id !== safeId);
+        if (filtered.length !== list.length) {
+          fs.writeFileSync(indexPath, JSON.stringify(filtered), 'utf-8');
+          singstarLoadedAt = 0;
+        }
+      }
+    }
+  } catch (_) {}
+}
+
 function upsertCustomUltraStarSong(record) {
   const clean = normalizeCustomSongRecord(record);
   if (!clean) throw new Error('Archivo UltraStar .txt no válido');
@@ -169,7 +281,157 @@ function upsertCustomUltraStarSong(record) {
     customUltraStarSongs.unshift(clean);
   }
   saveCustomUltraStarSongs();
+  syncCustomSongToAllKaraokeDir(clean);
   return clean;
+}
+
+/* ---------- AI UltraSinger Job Queue (YouTube -> SingStar .txt) ---------- */
+const aiSingStarJobs = [];
+let aiSingStarWorkerBusy = false;
+
+function findTxtFilesRecursive(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) findTxtFilesRecursive(full, out);
+    else if (entry.name.toLowerCase().endsWith('.txt')) out.push(full);
+  }
+  return out;
+}
+
+function patchUltraStarHeader(rawTxt, { title, artist, language, videoId }) {
+  const lines = String(rawTxt || '').replace(/\r\n/g, '\n').split('\n');
+  const filtered = lines.filter((l) => {
+    const up = l.toUpperCase();
+    if (title && up.startsWith('#TITLE:')) return false;
+    if (artist && up.startsWith('#ARTIST:')) return false;
+    if (language && up.startsWith('#LANGUAGE:')) return false;
+    if (videoId && up.startsWith('#VIDEO:')) return false;
+    if (up.startsWith('#MP3:') || up.startsWith('#AUDIO:') || up.startsWith('#COVER:') || up.startsWith('#BACKGROUND:')) return false;
+    return true;
+  });
+  const header = [];
+  if (title) header.push(`#TITLE:${title}`);
+  if (artist) header.push(`#ARTIST:${artist}`);
+  if (language) header.push(`#LANGUAGE:${language}`);
+  if (videoId) header.push(`#VIDEO:v=${videoId}`);
+  return [...header, ...filtered].join('\n');
+}
+
+function processNextAiSingStarJob() {
+  if (aiSingStarWorkerBusy) return;
+  const job = aiSingStarJobs.find((j) => j.status === 'queued');
+  if (!job) return;
+
+  if (!isAiUltraSingerAvailable()) {
+    job.status = 'error';
+    job.stage = 'IA UltraSinger no está instalada en este servidor.';
+    job.finishedAt = Date.now();
+    return;
+  }
+
+  aiSingStarWorkerBusy = true;
+  job.status = 'running';
+  job.startedAt = Date.now();
+  job.stage = '⏳ Descargando audio de YouTube y preparando IA...';
+
+  const jobOutDir = path.join(ULTRASINGER_WORK_DIR, job.id);
+  try {
+    fs.mkdirSync(jobOutDir, { recursive: true });
+  } catch (_) {}
+
+  const ytUrl = `https://www.youtube.com/watch?v=${job.youtubeId}`;
+  const args = [
+    ULTRASINGER_SCRIPT,
+    '-i', ytUrl,
+    '-o', jobOutDir,
+    '--whisper', process.env.ULTRASINGER_WHISPER_MODEL || 'base',
+    '--device', process.env.ULTRASINGER_DEVICE || 'cpu',
+    '--language', job.langCode || 'es',
+    '--disable_hyphenation', 'False',
+    '--create_midi', 'False',
+    '--plot', 'False'
+  ];
+
+  const child = spawn(ULTRASINGER_PYTHON, args, {
+    cwd: path.dirname(ULTRASINGER_SCRIPT),
+    env: { ...process.env, PYTHONUNBUFFERED: '1' }
+  });
+
+  const handleLogChunk = (chunk) => {
+    const text = String(chunk || '');
+    job.lastLog = (job.lastLog + '\n' + text).slice(-1200);
+    const low = text.toLowerCase();
+    if (low.includes('download') || low.includes('yt-dlp')) job.stage = '⬇️ Descargando audio de YouTube...';
+    else if (low.includes('demucs') || low.includes('separat')) job.stage = '🎤 Separando voz de la música con IA...';
+    else if (low.includes('whisper') || low.includes('transcrib')) job.stage = '✍️ Transcribiendo letra y tiempos exactos...';
+    else if (low.includes('pitch') || low.includes('crepe') || low.includes('swiftf0') || low.includes('f0')) job.stage = '🎵 Detectando notas musicales (barritas SingStar)...';
+    else if (low.includes('creating') || low.includes('ultrastar') || low.includes('saving')) job.stage = '📝 Generando archivo SingStar (.txt)...';
+  };
+
+  child.stdout.on('data', handleLogChunk);
+  child.stderr.on('data', handleLogChunk);
+
+  const timeoutTimer = setTimeout(() => {
+    try { child.kill('SIGKILL'); } catch (_) {}
+  }, 15 * 60 * 1000);
+
+  child.on('close', (code) => {
+    clearTimeout(timeoutTimer);
+    try {
+      const txtFiles = findTxtFilesRecursive(jobOutDir);
+      if (code === 0 && txtFiles.length > 0) {
+        const rawTxt = fs.readFileSync(txtFiles[0], 'utf-8');
+        const patched = patchUltraStarHeader(rawTxt, {
+          title: job.title,
+          artist: job.artist,
+          language: job.language || 'Spanish',
+          videoId: job.youtubeId
+        });
+        const converted = convertTxtToAllKaraokeSong(patched, {
+          overrideVideo: job.youtubeId,
+          fixSpanish: true,
+          sourceUrl: ytUrl
+        });
+        const saved = upsertCustomUltraStarSong({
+          id: converted.song.id,
+          title: job.title || converted.song.title,
+          artist: job.artist || converted.song.artist,
+          year: converted.song.year || '2026',
+          genre: converted.song.genre || 'IA SingStar',
+          language: [job.language || 'Spanish'],
+          video: job.youtubeId,
+          source: 'ai-ultrasinger',
+          sourceUrl: ytUrl,
+          addedBy: job.addedBy || 'Bisent',
+          txt: converted.cleanTxt
+        });
+        job.status = 'done';
+        job.stage = '✅ ¡Lista para cantar en tu SingStar!';
+        job.song = buildPublicCustomSongSummary(saved);
+      } else {
+        job.status = 'error';
+        job.stage = `❌ UltraSinger terminó con código ${code}. Revisa el vídeo o prueba otro enlace de YouTube.`;
+      }
+    } catch (err) {
+      job.status = 'error';
+      job.stage = `❌ Error procesando el .txt generado: ${err.message}`;
+    } finally {
+      job.finishedAt = Date.now();
+      try { fs.rmSync(jobOutDir, { recursive: true, force: true }); } catch (_) {}
+      aiSingStarWorkerBusy = false;
+      setImmediate(processNextAiSingStarJob);
+    }
+  });
+
+  child.on('error', (err) => {
+    clearTimeout(timeoutTimer);
+    job.status = 'error';
+    job.stage = `❌ Error lanzando UltraSinger: ${err.message}`;
+    job.finishedAt = Date.now();
+    aiSingStarWorkerBusy = false;
+    setImmediate(processNextAiSingStarJob);
+  });
 }
 
 function buildPublicCustomSongSummary(rec) {
@@ -1777,7 +2039,14 @@ function readJsonBody(req, maxBytes = 2e6) {
 }
 
 /* ---------- HTTP Server ---------- */
+let lastHttpActivityTouch = 0;
 const server = http.createServer(async (req, res) => {
+  const nowTs = Date.now();
+  if (nowTs - lastHttpActivityTouch > 30000) {
+    lastHttpActivityTouch = nowTs;
+    try { fs.writeFileSync('/tmp/nochevieja_last_http', String(nowTs)); } catch (_) {}
+  }
+
   const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
 
@@ -1802,6 +2071,9 @@ const server = http.createServer(async (req, res) => {
       webUrl: `http://${lanIp}:${PORT}`,
       singstarCount: catalog.length,
       singstarSpanishCount: catalog.filter((s) => s.language.includes('Spanish')).length,
+      allkaraokePublicUrl: ALLKARAOKE_PUBLIC_URL,
+      allkaraokeDirectSync: isAllKaraokeDirectSyncEnabled(),
+      aiUltraSingerReady: isAiUltraSingerAvailable(),
       connectedClients: sseClients.size
     });
     return;
@@ -1858,8 +2130,127 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 200, {
       ok: true,
       usdbConfigured: Boolean(USDB_USER && USDB_PASSWORD),
+      allkaraokePublicUrl: ALLKARAOKE_PUBLIC_URL,
+      allkaraokeDirectSync: isAllKaraokeDirectSyncEnabled(),
+      aiUltraSingerReady: isAiUltraSingerAvailable(),
       songs: customUltraStarSongs.map(buildPublicCustomSongSummary)
     });
+    return;
+  }
+
+  /* ---- API: AI UltraSinger Jobs List ---- */
+  if (pathname === '/api/singstar/ai-jobs' && req.method === 'GET') {
+    sendJson(res, 200, {
+      ok: true,
+      aiUltraSingerReady: isAiUltraSingerAvailable(),
+      jobs: aiSingStarJobs.slice(0, 12).map((j) => ({
+        id: j.id,
+        title: j.title,
+        artist: j.artist,
+        youtubeId: j.youtubeId,
+        status: j.status,
+        stage: j.stage,
+        addedBy: j.addedBy,
+        createdAt: j.createdAt,
+        startedAt: j.startedAt || null,
+        finishedAt: j.finishedAt || null,
+        song: j.song || null
+      }))
+    });
+    return;
+  }
+
+  /* ---- API: Generate SingStar song from YouTube using AI UltraSinger ---- */
+  if (pathname === '/api/singstar/ai-generate' && req.method === 'POST') {
+    try {
+      if (!isAiUltraSingerAvailable()) {
+        sendJson(res, 503, {
+          ok: false,
+          error: 'La IA UltraSinger aún no está instalada en este servidor.'
+        });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const rawInput = String(body.youtubeUrl || body.query || '').trim();
+      let title = String(body.title || '').trim();
+      let artist = String(body.artist || '').trim();
+      const language = String(body.language || 'Spanish').trim();
+      const langCode = language.toLowerCase().startsWith('en') ? 'en' : 'es';
+      const addedBy = String(body.addedBy || 'Bisent').trim().slice(0, 60);
+
+      if (rawInput.length < 3) {
+        sendJson(res, 400, { ok: false, error: 'Pega un enlace de YouTube o escribe el nombre de la canción y artista.' });
+        return;
+      }
+
+      let youtubeId = extractYouTubeId(rawInput);
+      if (!youtubeId) {
+        const ytResults = await searchYouTubeVideos(rawInput, 3);
+        if (!ytResults.length || !ytResults[0].youtubeId) {
+          sendJson(res, 404, { ok: false, error: 'No encontré ningún vídeo de YouTube para esa búsqueda. Prueba pegando el enlace directamente.' });
+          return;
+        }
+        youtubeId = ytResults[0].youtubeId;
+        if (!title) title = ytResults[0].title;
+        if (!artist) artist = ytResults[0].artist;
+      } else if (!title) {
+        try {
+          const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${youtubeId}`)}&format=json`);
+          if (oe.ok) {
+            const meta = await oe.json();
+            if (meta.title) {
+              const parts = meta.title.split(/\s+[-–—]\s+/);
+              if (parts.length >= 2 && !artist) {
+                artist = parts[0].trim();
+                title = parts.slice(1).join(' - ').replace(/\(.*?(official|oficial|video|lyric|audio).*?\)/gi, '').trim();
+              } else {
+                title = meta.title.replace(/\(.*?(official|oficial|video|lyric|audio).*?\)/gi, '').trim();
+              }
+            }
+            if (!artist && meta.author_name) artist = meta.author_name.replace(/\s*-\s*Topic$/i, '').trim();
+          }
+        } catch (_) {}
+      }
+
+      if (!title) title = rawInput;
+      if (!artist) artist = 'Artista';
+
+      const job = {
+        id: 'ai-ss-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        youtubeId,
+        title,
+        artist,
+        language,
+        langCode,
+        addedBy,
+        status: 'queued',
+        stage: '🕒 En cola para procesar con IA UltraSinger...',
+        lastLog: '',
+        createdAt: Date.now(),
+        startedAt: null,
+        finishedAt: null,
+        song: null
+      };
+
+      aiSingStarJobs.unshift(job);
+      if (aiSingStarJobs.length > 20) aiSingStarJobs.pop();
+      setImmediate(processNextAiSingStarJob);
+
+      sendJson(res, 200, {
+        ok: true,
+        job: {
+          id: job.id,
+          title: job.title,
+          artist: job.artist,
+          youtubeId: job.youtubeId,
+          status: job.status,
+          stage: job.stage,
+          addedBy: job.addedBy
+        }
+      });
+    } catch (e) {
+      sendJson(res, 400, { ok: false, error: e.message || 'Error iniciando IA UltraSinger' });
+    }
     return;
   }
 
@@ -2054,6 +2445,7 @@ const server = http.createServer(async (req, res) => {
       if (idx >= 0) {
         customUltraStarSongs.splice(idx, 1);
         saveCustomUltraStarSongs();
+        removeCustomSongFromAllKaraokeDir(id);
       }
       sendJson(res, 200, { ok: true, totalCustom: customUltraStarSongs.length });
     } catch (e) {

@@ -589,6 +589,32 @@
                 </div>
               </div>
 
+              <!-- AI UltraSinger Panel (YouTube -> SingStar .txt) -->
+              <div class="usdb-subpanel ai-singstar-panel" id="ai-singstar-panel" style="margin-top:14px;">
+                <div class="usdb-subpanel-head">
+                  <strong>🤖 Crear Canción SingStar con IA (YouTube → Barritas y Puntos)</strong>
+                  <span class="badge badge-violet" id="ai-singstar-status-badge">⏳ Comprobando IA...</span>
+                </div>
+                <p style="font-size:0.78rem; color:var(--text-secondary); margin:6px 0 10px;">
+                  ¿Una canción de <strong>Desakato, Sons of Aguirre, Marea</strong> o cualquier tema no está en USDB? Pega el enlace de YouTube (o escribe canción y artista): la IA separa la voz, saca letra + notas SingStar y la añade sola a tu karaoke (~2–4 min en segundo plano).
+                </p>
+                <form id="form-ai-singstar" class="form-grid" style="gap:8px;">
+                  <div class="karaoke-search-row">
+                    <input class="input" id="ai-singstar-input" type="text" placeholder="Ej: https://youtu.be/... o 'Desakato Octubres Rotos'" required autocomplete="off" />
+                    <button type="submit" class="btn btn-magenta btn-sm" id="btn-ai-singstar-submit">🤖 Generar SingStar</button>
+                  </div>
+                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <input class="input" id="ai-singstar-title" type="text" placeholder="Título (opcional, lo detecta de YouTube)" style="flex:1; min-width:160px;" />
+                    <input class="input" id="ai-singstar-artist" type="text" placeholder="Artista (opcional)" style="flex:1; min-width:150px;" />
+                    <select class="select" id="ai-singstar-lang" style="width:auto; min-width:120px;">
+                      <option value="Spanish" selected>🇪🇸 Español</option>
+                      <option value="English">🇬🇧 Inglés</option>
+                    </select>
+                  </div>
+                </form>
+                <div id="ai-singstar-jobs-list" style="margin-top:10px; display:flex; flex-direction:column; gap:8px;"></div>
+              </div>
+
               <!-- Saved Custom Songs Library -->
               <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-subtle);">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">

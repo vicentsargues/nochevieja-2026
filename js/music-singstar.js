@@ -13,6 +13,10 @@
      PART 1: SINGSTAR DUEL ARENA (AllKaraoke Local / Web)
      ========================================================= */
   let singstarLocalOnline = false;
+  let serverAllKaraokePublicUrl = '';
+  let serverAllKaraokeDirectSync = false;
+  let aiUltraSingerReady = false;
+  let aiSingStarPollTimer = null;
   let singstarLangFilter = 'Spanish';
   let singstarDuetOnly = false;
   let singstarQuery = '';
@@ -47,6 +51,7 @@
   }
 
   function getActiveSingStarBaseUrl() {
+    if (serverAllKaraokePublicUrl) return serverAllKaraokePublicUrl;
     return singstarLocalOnline ? getConfiguredSingStarUrl() : FALLBACK_SINGSTAR_WEB;
   }
 
@@ -82,6 +87,23 @@
     const hintEl = document.getElementById('singstar-server-hint');
     const configured = getConfiguredSingStarUrl();
     const shortHost = configured.replace(/^https?:\/\//, '');
+
+    // If server provides a private self-hosted AllKaraoke URL (e.g. gcp-lab), use it directly!
+    if (serverAllKaraokePublicUrl) {
+      singstarLocalOnline = true;
+      updateSingStarLinks();
+      renderSingStarSongs();
+      const pubHost = serverAllKaraokePublicUrl.replace(/^https?:\/\//, '');
+      if (statusEl) {
+        statusEl.className = 'badge badge-emerald';
+        statusEl.textContent = `🟢 Tu SingStar Privado (${pubHost})`;
+      }
+      if (hintEl) {
+        hintEl.innerHTML = 'Conectado a <strong>tu propio AllKaraoke privado con HTTPS</strong> (móviles como micro inalámbrico + 8.374 canciones + sincronización directa con USDB e IA).';
+      }
+      if (showToastMsg) APP.showToast('🟢', `SingStar Privado activo en ${pubHost}`);
+      return;
+    }
 
     // On public cloud deployments (Render/HTTPS), skip localhost:3000 check and use allkaraoke.party immediately
     if (isRemotePublicDeployment() && isLoopbackUrl(configured)) {
@@ -413,7 +435,10 @@
       const ytBadge = s.video
         ? `<span class="badge badge-emerald" style="font-size:0.66rem; padding:2px 7px;">▶️ YT listo</span>`
         : `<span class="badge badge-magenta" style="font-size:0.66rem; padding:2px 7px;">⚠️ Sin vídeo</span>`;
-      const srcTag = s.source === 'usdb' ? 'USDB' : s.source === 'repo' ? 'Repo' : '.txt';
+      const srcTag = s.source === 'ai-ultrasinger' ? '🤖 IA' : s.source === 'usdb' ? 'USDB' : s.source === 'repo' ? 'Repo' : '.txt';
+      const copyConvertBtn = serverAllKaraokeDirectSync
+        ? ''
+        : `<button type="button" class="btn btn-cyan btn-xs" data-custom-copy-convert="${APP.esc(s.id)}" title="Copia el .txt listo y abre allkaraoke.party/convert">📋 Copiar + Convert</button>`;
       return `
         <div class="singstar-song-row">
           <div style="min-width:180px; flex:1;">
@@ -428,8 +453,8 @@
             </div>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-cyan btn-xs" data-custom-copy-convert="${APP.esc(s.id)}" title="Copia el .txt listo y abre allkaraoke.party/convert">📋 Copiar + Convert</button>
-            <a class="btn btn-magenta btn-xs" href="${APP.esc(singUrl)}" target="_blank" rel="noopener" title="Abrir en SingStar (tras sincronizar con el favorito)">⚔️ Cantar</a>
+            ${copyConvertBtn}
+            <a class="btn btn-magenta btn-xs" href="${APP.esc(singUrl)}" target="_blank" rel="noopener" title="Abrir y cantar en SingStar">⚔️ Cantar</a>
             <button type="button" class="btn btn-gold btn-xs" data-pick-duel-song="${APP.esc(s.id)}" data-pick-duel-title="${APP.esc(s.title)}" data-pick-duel-artist="${APP.esc(s.artist)}">🎯 Duelo</button>
             <a class="btn btn-glass btn-xs" href="/api/singstar/custom-songs/download?id=${encodeURIComponent(s.id)}" download title="Descargar archivo .txt">💾 .txt</a>
             <button type="button" class="btn btn-glass btn-xs" data-custom-delete="${APP.esc(s.id)}" title="Borrar canción custom">🗑️</button>
@@ -439,6 +464,87 @@
     }).join('');
   }
 
+  function updateDirectSyncUi() {
+    const syncBar = document.querySelector('.usdb-sync-bar');
+    if (syncBar && serverAllKaraokeDirectSync) {
+      syncBar.innerHTML = `
+        <div style="flex:1; min-width:220px;">
+          <strong style="font-size:0.86rem; color:#6ee7b7;">⚡ Sincronización Directa Activa con tu SingStar Privado</strong>
+          <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:2px;">
+            Cualquier canción que importes de <b>USDB</b>, subas en <b>.txt</b> o generes con <b>IA UltraSinger</b> se guarda directamente en tu servidor SingStar y aparece lista para cantar al instante (sin favoritos ni pasos extra).
+          </div>
+        </div>
+        <a class="btn btn-magenta btn-sm" href="${APP.esc(getActiveSingStarBaseUrl())}/game" target="_blank" rel="noopener">🎤 Abrir mi SingStar</a>
+      `;
+    }
+
+    const aiBadge = document.getElementById('ai-singstar-status-badge');
+    if (aiBadge) {
+      if (aiUltraSingerReady) {
+        aiBadge.className = 'badge badge-emerald';
+        aiBadge.textContent = '🟢 IA UltraSinger Lista';
+      } else {
+        aiBadge.className = 'badge badge-muted';
+        aiBadge.textContent = '⚙️ IA en instalación / solo servidor GCP';
+      }
+    }
+  }
+
+  function renderAiSingStarJobs(jobs = []) {
+    const listEl = document.getElementById('ai-singstar-jobs-list');
+    if (!listEl) return;
+    if (!jobs.length) {
+      listEl.innerHTML = '';
+      return;
+    }
+
+    listEl.innerHTML = jobs.slice(0, 6).map((j) => {
+      const badgeCls = j.status === 'done' ? 'badge-emerald' : j.status === 'error' ? 'badge-magenta' : 'badge-gold';
+      const badgeTxt = j.status === 'done' ? '✅ Lista' : j.status === 'error' ? '❌ Error' : j.status === 'running' ? '⚙️ Creando...' : '🕒 En cola';
+      const actionBtn = j.status === 'done' && j.song
+        ? `<a class="btn btn-magenta btn-xs" href="${APP.esc(buildSingStarSongUrl(j.song.id))}" target="_blank" rel="noopener">⚔️ ¡Cantar ahora!</a>`
+        : '';
+      return `
+        <div class="singstar-song-row">
+          <div style="min-width:180px; flex:1;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong style="font-size:0.88rem;">${APP.esc(j.title)}</strong>
+              <span class="badge ${badgeCls}" style="font-size:0.66rem; padding:2px 7px;">${badgeTxt}</span>
+            </div>
+            <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:2px;">
+              ${APP.esc(j.artist)} • ${APP.esc(j.stage || '')}
+            </div>
+          </div>
+          <div style="display:flex; gap:6px;">${actionBtn}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function fetchAiSingStarJobs() {
+    if (!IS_HTTP_SERVER) return;
+    try {
+      const resp = await fetch('/api/singstar/ai-jobs');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      aiUltraSingerReady = Boolean(data.aiUltraSingerReady);
+      updateDirectSyncUi();
+      const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+      renderAiSingStarJobs(jobs);
+      const hasActive = jobs.some((j) => j.status === 'queued' || j.status === 'running');
+      if (hasActive && !aiSingStarPollTimer) {
+        aiSingStarPollTimer = setInterval(async () => {
+          await fetchAiSingStarJobs();
+        }, 4000);
+      } else if (!hasActive && aiSingStarPollTimer) {
+        clearInterval(aiSingStarPollTimer);
+        aiSingStarPollTimer = null;
+        await fetchCustomUltraStarSongs();
+        fetchSingStarSongs();
+      }
+    } catch (_) {}
+  }
+
   async function fetchCustomUltraStarSongs() {
     if (!IS_HTTP_SERVER) return;
     try {
@@ -446,9 +552,16 @@
       if (!resp.ok) return;
       const data = await resp.json();
       usdbConfigured = Boolean(data.usdbConfigured);
+      serverAllKaraokePublicUrl = String(data.allkaraokePublicUrl || '').trim();
+      serverAllKaraokeDirectSync = Boolean(data.allkaraokeDirectSync);
+      aiUltraSingerReady = Boolean(data.aiUltraSingerReady);
       customUltraStarSongs = Array.isArray(data.songs) ? data.songs : [];
+      if (serverAllKaraokePublicUrl) {
+        checkSingStarStatus(false);
+      }
       renderCustomUltraStarList();
       updateBookmarkletButton();
+      updateDirectSyncUi();
     } catch (_) {}
   }
 
@@ -1162,6 +1275,52 @@
     const pingSsBtn = document.getElementById('btn-ping-singstar');
     if (pingSsBtn) pingSsBtn.addEventListener('click', () => checkSingStarStatus(true));
 
+    const aiSingStarForm = document.getElementById('form-ai-singstar');
+    if (aiSingStarForm) {
+      aiSingStarForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inputEl = document.getElementById('ai-singstar-input');
+        const titleEl = document.getElementById('ai-singstar-title');
+        const artistEl = document.getElementById('ai-singstar-artist');
+        const langEl = document.getElementById('ai-singstar-lang');
+        const submitBtn = document.getElementById('btn-ai-singstar-submit');
+        const val = (inputEl?.value || '').trim();
+        if (val.length < 3) return;
+        const user = APP.getActiveUser();
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = '⏳ Enviando a IA...';
+        }
+        try {
+          const resp = await fetch('/api/singstar/ai-generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              youtubeUrl: val,
+              title: (titleEl?.value || '').trim(),
+              artist: (artistEl?.value || '').trim(),
+              language: langEl ? langEl.value : 'Spanish',
+              addedBy: user ? user.name : 'Bisent'
+            })
+          });
+          const data = await resp.json();
+          if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo iniciar la IA');
+          if (inputEl) inputEl.value = '';
+          if (titleEl) titleEl.value = '';
+          if (artistEl) artistEl.value = '';
+          APP.showToast('🤖', `IA UltraSinger procesando "${data.job.title}" (~2–4 min)...`);
+          await fetchAiSingStarJobs();
+        } catch (err) {
+          APP.showToast('⚠️', err.message || 'Error iniciando IA UltraSinger');
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '🤖 Generar SingStar';
+          }
+        }
+      });
+    }
+
     // USDB Search & Custom UltraStar .txt Importer events
     document.querySelectorAll('[data-usdb-lang]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1648,6 +1807,7 @@
   checkSingStarStatus(false);
   fetchSingStarSongs();
   fetchCustomUltraStarSongs();
+  fetchAiSingStarJobs();
   updateBookmarkletButton();
   connectMusicPartyStream();
 })();
