@@ -346,12 +346,15 @@ function processNextAiSingStarJob() {
     '-i', ytUrl,
     '-o', jobOutDir,
     '--whisper', process.env.ULTRASINGER_WHISPER_MODEL || 'base',
-    '--device', process.env.ULTRASINGER_DEVICE || 'cpu',
+    '--whisper_compute_type', 'int8',
+    '--whisper_batch_size', '4',
     '--language', job.langCode || 'es',
-    '--disable_hyphenation', 'False',
-    '--create_midi', 'False',
-    '--plot', 'False'
+    '--quantize_to_key',
+    '--format_version', '1.0.0'
   ];
+  if ((process.env.ULTRASINGER_DEVICE || 'cpu').toLowerCase() === 'cpu') {
+    args.push('--force_cpu');
+  }
 
   const child = spawn(ULTRASINGER_PYTHON, args, {
     cwd: path.dirname(ULTRASINGER_SCRIPT),
