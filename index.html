@@ -605,10 +605,16 @@
                     <button type="button" class="btn btn-gold btn-xs" data-ai-ss-source="auto">🎵 Canciones (Top Hits)</button>
                     <button type="button" class="btn btn-glass btn-xs" data-ai-ss-source="youtube">▶️ YouTube Directo</button>
                   </div>
-                  <select class="select" id="ai-singstar-lang" style="width:auto; min-width:120px; padding:4px 10px; font-size:0.78rem;">
-                    <option value="Spanish" selected>🇪🇸 Letra Español</option>
-                    <option value="English">🇬🇧 Letra Inglés</option>
-                  </select>
+                  <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    <select class="select" id="ai-singstar-mode" style="width:auto; min-width:140px; padding:4px 10px; font-size:0.78rem;" title="Rápido tarda ~1-2 min; Preciso separa la voz con mdx_q (~4-6 min)">
+                      <option value="fast" selected>Rápido (~1-2 min)</option>
+                      <option value="precise">Preciso voz (~5 min)</option>
+                    </select>
+                    <select class="select" id="ai-singstar-lang" style="width:auto; min-width:115px; padding:4px 10px; font-size:0.78rem;">
+                      <option value="Spanish" selected>Español</option>
+                      <option value="English">Inglés</option>
+                    </select>
+                  </div>
                 </div>
 
                 <!-- Live Song Search Form -->

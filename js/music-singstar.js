@@ -490,6 +490,13 @@
     }
   }
 
+  function formatElapsedMmSs(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
   function renderAiSingStarJobs(jobs = []) {
     const listEl = document.getElementById('ai-singstar-jobs-list');
     if (!listEl) return;
@@ -500,19 +507,30 @@
 
     listEl.innerHTML = jobs.slice(0, 6).map((j) => {
       const badgeCls = j.status === 'done' ? 'badge-emerald' : j.status === 'error' ? 'badge-magenta' : 'badge-gold';
-      const badgeTxt = j.status === 'done' ? '✅ Lista' : j.status === 'error' ? '❌ Error' : j.status === 'running' ? '⚙️ Creando...' : '🕒 En cola';
+      const badgeTxt = j.status === 'done' ? 'Lista' : j.status === 'error' ? 'Error' : j.status === 'running' ? 'Creando...' : 'En cola';
+      const elapsedTxt = j.elapsedSec > 0 ? formatElapsedMmSs(j.elapsedSec) : (j.status === 'running' ? '00:00' : '');
+      const alivePill = j.status === 'running'
+        ? (j.alive
+            ? `<span class="badge badge-emerald" style="font-size:0.64rem; padding:2px 7px;">● Proceso vivo • ${elapsedTxt}</span>`
+            : `<span class="badge badge-magenta" style="font-size:0.64rem; padding:2px 7px;">○ Iniciando • ${elapsedTxt}</span>`)
+        : (elapsedTxt ? `<span class="badge badge-muted" style="font-size:0.64rem; padding:2px 7px;">${elapsedTxt}</span>` : '');
+      const modePill = `<span class="badge badge-muted" style="font-size:0.64rem; padding:2px 7px;">${j.mode === 'fast' ? 'Rápido' : 'Preciso'}</span>`;
       const actionBtn = j.status === 'done' && j.song
-        ? `<a class="btn btn-magenta btn-xs" href="${APP.esc(buildSingStarSongUrl(j.song.id))}" target="_blank" rel="noopener">⚔️ ¡Cantar ahora!</a>`
-        : '';
+        ? `<a class="btn btn-magenta btn-xs" href="${APP.esc(buildSingStarSongUrl(j.song.id))}" target="_blank" rel="noopener">Cantar ahora</a>`
+        : (j.status === 'running' || j.status === 'queued')
+          ? `<button type="button" class="btn btn-glass btn-xs" data-ai-cancel-job="${APP.esc(j.id)}">Cancelar</button>`
+          : '';
       return `
         <div class="singstar-song-row">
           <div style="min-width:180px; flex:1;">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <strong style="font-size:0.88rem;">${APP.esc(j.title)}</strong>
-              <span class="badge ${badgeCls}" style="font-size:0.66rem; padding:2px 7px;">${badgeTxt}</span>
+              <span class="badge ${badgeCls}" style="font-size:0.64rem; padding:2px 7px;">${badgeTxt}</span>
+              ${modePill}
+              ${alivePill}
             </div>
             <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:2px;">
-              ${APP.esc(j.artist)} • ${APP.esc(j.stage || '')}
+              ${APP.esc(j.artist)} • ${APP.esc(j.stage || '')}${j.youtubeTitle ? ` • Vídeo: ${APP.esc(j.youtubeTitle.slice(0, 48))}` : ''}
             </div>
           </div>
           <div style="display:flex; gap:6px;">${actionBtn}</div>
@@ -1286,6 +1304,7 @@
 
     async function launchAiSingStarJob({ youtubeUrl, query, title, artist }, triggerBtn = null) {
       const langEl = document.getElementById('ai-singstar-lang');
+      const modeEl = document.getElementById('ai-singstar-mode');
       const user = APP.getActiveUser();
       const origText = triggerBtn ? triggerBtn.textContent : '';
       if (triggerBtn) {
@@ -1301,6 +1320,7 @@
             query: query || `${artist || ''} ${title || ''}`.trim(),
             title: (title || '').trim(),
             artist: (artist || '').trim(),
+            mode: modeEl ? modeEl.value : 'fast',
             language: langEl ? langEl.value : 'Spanish',
             addedBy: user ? user.name : 'Bisent'
           })
@@ -1455,6 +1475,24 @@
           title: item.title,
           artist: item.artist
         }, btn);
+      });
+    }
+
+    const aiJobsListEl = document.getElementById('ai-singstar-jobs-list');
+    if (aiJobsListEl) {
+      aiJobsListEl.addEventListener('click', async (e) => {
+        const cancelBtn = e.target.closest('[data-ai-cancel-job]');
+        if (!cancelBtn) return;
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = 'Cancelando...';
+        try {
+          await fetch('/api/singstar/ai-jobs/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: cancelBtn.dataset.aiCancelJob })
+          });
+          await fetchAiSingStarJobs();
+        } catch (_) {}
       });
     }
 

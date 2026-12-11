@@ -288,6 +288,55 @@ function upsertCustomUltraStarSong(record) {
 /* ---------- AI UltraSinger Job Queue (YouTube -> SingStar .txt) ---------- */
 const aiSingStarJobs = [];
 let aiSingStarWorkerBusy = false;
+let currentAiChild = null;
+let currentAiJobId = null;
+
+function isPidAlive(pid) {
+  if (!pid || typeof pid !== 'number') return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function pickBestYouTubeMatch(ytResults, desiredTitle = '', desiredArtist = '') {
+  if (!Array.isArray(ytResults) || !ytResults.length) return null;
+  const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const titleWords = norm(desiredTitle).split(' ').filter((w) => w.length >= 2);
+  const artistWords = norm(desiredArtist).split(' ').filter((w) => w.length >= 2);
+
+  let best = ytResults[0];
+  let bestScore = -999;
+
+  for (let i = 0; i < ytResults.length; i++) {
+    const v = ytResults[i];
+    const hay = norm(`${v.title} ${v.artist}`);
+    let score = -i * 0.5;
+    if (titleWords.length) {
+      const matched = titleWords.filter((w) => hay.includes(w)).length;
+      score += (matched / titleWords.length) * 12;
+      if (matched === titleWords.length) score += 6;
+      if (matched === 0) score -= 12;
+    }
+    if (artistWords.length) {
+      const matchedA = artistWords.filter((w) => hay.includes(w)).length;
+      score += (matchedA / artistWords.length) * 4;
+    }
+    if (/official|oficial|audio|letra|lyric|videoclip/i.test(v.title)) score += 2;
+    if (/cover|live|directo|concierto|reaction|reacci|tutorial|guitarra|bateria|bass/i.test(v.title)) score -= 5;
+    // Penalize videos longer than 9 minutes (full albums / concerts)
+    const durParts = String(v.duration || '').split(':').map(Number);
+    if (durParts.length === 3 || (durParts.length === 2 && durParts[0] >= 9)) score -= 8;
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = v;
+    }
+  }
+  return best;
+}
 
 function findTxtFilesRecursive(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
@@ -341,6 +390,7 @@ function processNextAiSingStarJob() {
   } catch (_) {}
 
   const ytUrl = `https://www.youtube.com/watch?v=${job.youtubeId}`;
+  const aiMode = job.mode === 'fast' ? 'fast' : 'precise';
   const args = [
     ULTRASINGER_SCRIPT,
     '-i', ytUrl,
@@ -348,10 +398,16 @@ function processNextAiSingStarJob() {
     '--whisper', process.env.ULTRASINGER_WHISPER_MODEL || 'base',
     '--whisper_compute_type', 'int8',
     '--whisper_batch_size', '4',
+    '--crepe', 'tiny',
     '--language', job.langCode || 'es',
     '--quantize_to_key',
     '--format_version', '1.0.0'
   ];
+  if (aiMode === 'fast') {
+    args.push('--disable_separation');
+  } else {
+    args.push('--demucs', 'mdx_q');
+  }
   if ((process.env.ULTRASINGER_DEVICE || 'cpu').toLowerCase() === 'cpu') {
     args.push('--force_cpu');
   }
@@ -360,30 +416,42 @@ function processNextAiSingStarJob() {
     cwd: path.dirname(ULTRASINGER_SCRIPT),
     env: { ...process.env, PYTHONUNBUFFERED: '1' }
   });
+  currentAiChild = child;
+  currentAiJobId = job.id;
+  job.pid = child.pid || null;
 
   const handleLogChunk = (chunk) => {
     const text = String(chunk || '');
     job.lastLog = (job.lastLog + '\n' + text).slice(-1200);
+    job.lastOutputAt = Date.now();
     const low = text.toLowerCase();
-    if (low.includes('download') || low.includes('yt-dlp')) job.stage = '⬇️ Descargando audio de YouTube...';
-    else if (low.includes('demucs') || low.includes('separat')) job.stage = '🎤 Separando voz de la música con IA...';
-    else if (low.includes('whisper') || low.includes('transcrib')) job.stage = '✍️ Transcribiendo letra y tiempos exactos...';
-    else if (low.includes('pitch') || low.includes('crepe') || low.includes('swiftf0') || low.includes('f0')) job.stage = '🎵 Detectando notas musicales (barritas SingStar)...';
-    else if (low.includes('creating') || low.includes('ultrastar') || low.includes('saving')) job.stage = '📝 Generando archivo SingStar (.txt)...';
+    if (low.includes('download') || low.includes('yt-dlp')) job.stage = 'Descargando audio de YouTube...';
+    else if (low.includes('demucs') || low.includes('separat')) job.stage = 'Separando voz de la música (mdx_q)...';
+    else if (low.includes('whisper') || low.includes('transcrib')) job.stage = 'Transcribiendo letra y tiempos...';
+    else if (low.includes('pitch') || low.includes('crepe') || low.includes('swiftf0') || low.includes('f0')) job.stage = 'Detectando notas musicales SingStar...';
+    else if (low.includes('creating') || low.includes('ultrastar') || low.includes('saving')) job.stage = 'Generando archivo SingStar (.txt)...';
   };
 
   child.stdout.on('data', handleLogChunk);
   child.stderr.on('data', handleLogChunk);
 
   const timeoutTimer = setTimeout(() => {
+    job.timedOut = true;
     try { child.kill('SIGKILL'); } catch (_) {}
-  }, 15 * 60 * 1000);
+  }, 30 * 60 * 1000);
 
   child.on('close', (code) => {
     clearTimeout(timeoutTimer);
+    if (currentAiJobId === job.id) {
+      currentAiChild = null;
+      currentAiJobId = null;
+    }
     try {
       const txtFiles = findTxtFilesRecursive(jobOutDir);
-      if (code === 0 && txtFiles.length > 0) {
+      if (job.cancelled) {
+        job.status = 'error';
+        job.stage = 'Cancelado manualmente.';
+      } else if (code === 0 && txtFiles.length > 0) {
         const rawTxt = fs.readFileSync(txtFiles[0], 'utf-8');
         const patched = patchUltraStarHeader(rawTxt, {
           title: job.title,
@@ -410,17 +478,20 @@ function processNextAiSingStarJob() {
           txt: converted.cleanTxt
         });
         job.status = 'done';
-        job.stage = '✅ ¡Lista para cantar en tu SingStar!';
+        job.stage = 'Lista para cantar en tu SingStar';
         job.song = buildPublicCustomSongSummary(saved);
       } else {
         job.status = 'error';
-        job.stage = `❌ UltraSinger terminó con código ${code}. Revisa el vídeo o prueba otro enlace de YouTube.`;
+        job.stage = job.timedOut
+          ? 'Superó el límite de 30 minutos. Prueba con el modo Rápido.'
+          : `UltraSinger terminó con código ${code}. Prueba el modo Rápido o elige el vídeo desde YouTube Directo.`;
       }
     } catch (err) {
       job.status = 'error';
-      job.stage = `❌ Error procesando el .txt generado: ${err.message}`;
+      job.stage = `Error procesando el .txt generado: ${err.message}`;
     } finally {
       job.finishedAt = Date.now();
+      job.pid = null;
       try { fs.rmSync(jobOutDir, { recursive: true, force: true }); } catch (_) {}
       aiSingStarWorkerBusy = false;
       setImmediate(processNextAiSingStarJob);
@@ -2143,23 +2214,56 @@ const server = http.createServer(async (req, res) => {
 
   /* ---- API: AI UltraSinger Jobs List ---- */
   if (pathname === '/api/singstar/ai-jobs' && req.method === 'GET') {
+    const nowMs = Date.now();
     sendJson(res, 200, {
       ok: true,
       aiUltraSingerReady: isAiUltraSingerAvailable(),
-      jobs: aiSingStarJobs.slice(0, 12).map((j) => ({
-        id: j.id,
-        title: j.title,
-        artist: j.artist,
-        youtubeId: j.youtubeId,
-        status: j.status,
-        stage: j.stage,
-        addedBy: j.addedBy,
-        createdAt: j.createdAt,
-        startedAt: j.startedAt || null,
-        finishedAt: j.finishedAt || null,
-        song: j.song || null
-      }))
+      jobs: aiSingStarJobs.slice(0, 12).map((j) => {
+        const endRef = j.finishedAt || nowMs;
+        const elapsedSec = j.startedAt ? Math.max(0, Math.floor((endRef - j.startedAt) / 1000)) : 0;
+        const alive = j.status === 'running' ? isPidAlive(j.pid) : false;
+        return {
+          id: j.id,
+          title: j.title,
+          artist: j.artist,
+          youtubeId: j.youtubeId,
+          youtubeTitle: j.youtubeTitle || '',
+          mode: j.mode || 'precise',
+          status: j.status,
+          stage: j.stage,
+          alive,
+          elapsedSec,
+          addedBy: j.addedBy,
+          createdAt: j.createdAt,
+          startedAt: j.startedAt || null,
+          finishedAt: j.finishedAt || null,
+          song: j.song || null
+        };
+      })
     });
+    return;
+  }
+
+  /* ---- API: Cancel an AI UltraSinger Job ---- */
+  if (pathname === '/api/singstar/ai-jobs/cancel' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const id = String(body.id || '').trim();
+      const job = aiSingStarJobs.find((j) => j.id === id);
+      if (job) {
+        job.cancelled = true;
+        if (job.status === 'queued') {
+          job.status = 'error';
+          job.stage = 'Cancelado manualmente.';
+          job.finishedAt = Date.now();
+        } else if (job.status === 'running' && currentAiJobId === job.id && currentAiChild) {
+          try { currentAiChild.kill('SIGKILL'); } catch (_) {}
+        }
+      }
+      sendJson(res, 200, { ok: true });
+    } catch (e) {
+      sendJson(res, 400, { ok: false, error: e.message });
+    }
     return;
   }
 
@@ -2177,6 +2281,7 @@ const server = http.createServer(async (req, res) => {
       const rawInput = String(body.youtubeUrl || body.query || '').trim();
       let title = String(body.title || '').trim();
       let artist = String(body.artist || '').trim();
+      const mode = body.mode === 'fast' ? 'fast' : 'precise';
       const language = String(body.language || 'Spanish').trim();
       const langCode = language.toLowerCase().startsWith('en') ? 'en' : 'es';
       const addedBy = String(body.addedBy || 'Bisent').trim().slice(0, 60);
@@ -2187,20 +2292,25 @@ const server = http.createServer(async (req, res) => {
       }
 
       let youtubeId = extractYouTubeId(rawInput);
+      let youtubeTitle = '';
       if (!youtubeId) {
-        const ytResults = await searchYouTubeVideos(rawInput, 3);
-        if (!ytResults.length || !ytResults[0].youtubeId) {
-          sendJson(res, 404, { ok: false, error: 'No encontré ningún vídeo de YouTube para esa búsqueda. Prueba pegando el enlace directamente.' });
+        const searchQuery = title && artist ? `${artist} ${title}` : rawInput;
+        const ytResults = await searchYouTubeVideos(searchQuery, 8);
+        const picked = pickBestYouTubeMatch(ytResults, title || rawInput, artist);
+        if (!picked || !picked.youtubeId) {
+          sendJson(res, 404, { ok: false, error: 'No encontré el vídeo exacto en YouTube. Cambia a YouTube Directo y selecciónalo.' });
           return;
         }
-        youtubeId = ytResults[0].youtubeId;
-        if (!title) title = ytResults[0].title;
-        if (!artist) artist = ytResults[0].artist;
+        youtubeId = picked.youtubeId;
+        youtubeTitle = picked.title || '';
+        if (!title) title = picked.title;
+        if (!artist) artist = picked.artist;
       } else if (!title) {
         try {
           const oe = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${youtubeId}`)}&format=json`);
           if (oe.ok) {
             const meta = await oe.json();
+            youtubeTitle = meta.title || '';
             if (meta.title) {
               const parts = meta.title.split(/\s+[-–—]\s+/);
               if (parts.length >= 2 && !artist) {
@@ -2221,13 +2331,16 @@ const server = http.createServer(async (req, res) => {
       const job = {
         id: 'ai-ss-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
         youtubeId,
+        youtubeTitle,
         title,
         artist,
+        mode,
         language,
         langCode,
         addedBy,
         status: 'queued',
-        stage: '🕒 En cola para procesar con IA UltraSinger...',
+        stage: 'En cola para procesar con IA UltraSinger...',
+        pid: null,
         lastLog: '',
         createdAt: Date.now(),
         startedAt: null,
@@ -2246,6 +2359,8 @@ const server = http.createServer(async (req, res) => {
           title: job.title,
           artist: job.artist,
           youtubeId: job.youtubeId,
+          youtubeTitle: job.youtubeTitle,
+          mode: job.mode,
           status: job.status,
           stage: job.stage,
           addedBy: job.addedBy
