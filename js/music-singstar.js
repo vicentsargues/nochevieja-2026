@@ -1275,6 +1275,189 @@
     const pingSsBtn = document.getElementById('btn-ping-singstar');
     if (pingSsBtn) pingSsBtn.addEventListener('click', () => checkSingStarStatus(true));
 
+    // Live Music-Catalog Search for AI UltraSinger (same multi-engine search as Music Party!)
+    let aiSsSearchSource = 'auto';
+    let aiSsSearchResults = [];
+    let aiSsSearchTimer = null;
+    let aiSsSearchSeq = 0;
+
+    const aiSsInput = document.getElementById('ai-singstar-search-input');
+    const aiSsResultsBox = document.getElementById('ai-singstar-search-results');
+
+    async function launchAiSingStarJob({ youtubeUrl, query, title, artist }, triggerBtn = null) {
+      const langEl = document.getElementById('ai-singstar-lang');
+      const user = APP.getActiveUser();
+      const origText = triggerBtn ? triggerBtn.textContent : '';
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = '⏳ Enviando...';
+      }
+      try {
+        const resp = await fetch('/api/singstar/ai-generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            youtubeUrl: youtubeUrl || '',
+            query: query || `${artist || ''} ${title || ''}`.trim(),
+            title: (title || '').trim(),
+            artist: (artist || '').trim(),
+            language: langEl ? langEl.value : 'Spanish',
+            addedBy: user ? user.name : 'Bisent'
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo iniciar la IA');
+        if (triggerBtn) {
+          triggerBtn.textContent = '✅ En cola IA';
+        }
+        APP.showToast('🤖', `IA UltraSinger procesando "${data.job.title}" (~2–4 min)...`);
+        await fetchAiSingStarJobs();
+        return true;
+      } catch (err) {
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = origText;
+        }
+        APP.showToast('⚠️', err.message || 'Error iniciando IA UltraSinger');
+        return false;
+      }
+    }
+
+    function renderAiSingStarSearchResults(queryText, engine = '') {
+      if (!aiSsResultsBox) return;
+      const q = (queryText || '').trim();
+      if (q.length < 2) {
+        aiSsResultsBox.style.display = 'none';
+        aiSsResultsBox.innerHTML = '';
+        return;
+      }
+      aiSsResultsBox.style.display = 'flex';
+      aiSsResultsBox.style.flexDirection = 'column';
+      aiSsResultsBox.style.gap = '6px';
+
+      if (!aiSsSearchResults.length) {
+        aiSsResultsBox.innerHTML = `
+          <div class="empty-state-box" style="padding:12px; font-size:0.8rem;">
+            🔎 Sin coincidencias para "${APP.esc(q)}". Prueba cambiar a <b>▶️ YouTube Directo</b> o pega el enlace abajo.
+          </div>
+        `;
+        return;
+      }
+
+      const engineTag = engine === 'spotify' ? '💚 Spotify' : engine === 'youtube' ? '▶️ YouTube' : '🎵 Catálogo Rápido';
+      aiSsResultsBox.innerHTML =
+        `<div style="font-size:0.72rem; font-weight:800; color:var(--gold-300); text-transform:uppercase; letter-spacing:0.05em;">${engineTag} • Pulsa "🤖 Crear SingStar" en cualquier tema (${aiSsSearchResults.length})</div>` +
+        aiSsSearchResults.map((m, idx) => {
+          const ytLink = m.youtubeId
+            ? `https://www.youtube.com/watch?v=${encodeURIComponent(m.youtubeId)}`
+            : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${m.artist} ${m.title}`)}`;
+          return `
+            <div class="api-track-row">
+              <div class="api-track-main">
+                ${m.artwork ? `<img class="api-track-art" src="${APP.esc(m.artwork)}" alt="${APP.esc(m.title)}" loading="lazy" />` : `<div class="api-track-art-placeholder">🎤</div>`}
+                <div style="min-width:0; flex:1;">
+                  <div class="api-track-title" style="cursor:default;">${APP.esc(m.title)}</div>
+                  <div class="api-track-sub">${APP.esc(m.artist)}${m.duration ? ` • ${APP.esc(m.duration)}` : ''}${m.youtubeId ? ' • <span style="color:#6ee7b7;">YT directo</span>' : ''}</div>
+                </div>
+              </div>
+              <div class="api-track-actions">
+                <a class="btn btn-glass btn-xs" href="${APP.esc(ytLink)}" target="_blank" rel="noopener" title="Comprobar vídeo en YouTube">▶️</a>
+                <button type="button" class="btn btn-magenta btn-xs" data-ai-ss-pick-idx="${idx}">🤖 Crear SingStar</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+    }
+
+    async function searchAiSingStarCatalog(rawQuery) {
+      const q = (rawQuery || '').trim();
+      const seq = ++aiSsSearchSeq;
+      if (!aiSsResultsBox) return;
+      if (q.length < 2) {
+        aiSsSearchResults = [];
+        aiSsResultsBox.style.display = 'none';
+        aiSsResultsBox.innerHTML = '';
+        return;
+      }
+
+      aiSsResultsBox.style.display = 'flex';
+      aiSsResultsBox.innerHTML = `<div style="font-size:0.82rem; color:var(--cyan-400); padding:6px;">⏳ Buscando "${APP.esc(q)}"...</div>`;
+
+      try {
+        const params = new URLSearchParams({ q, source: aiSsSearchSource, limit: '8' });
+        const resp = await fetch(`/api/music/search?${params.toString()}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (seq !== aiSsSearchSeq) return;
+        aiSsSearchResults = Array.isArray(data.results) ? data.results : [];
+        renderAiSingStarSearchResults(q, data.source || aiSsSearchSource);
+      } catch (_) {
+        if (seq !== aiSsSearchSeq) return;
+        aiSsSearchResults = [];
+        renderAiSingStarSearchResults(q, '');
+      }
+    }
+
+    document.querySelectorAll('[data-ai-ss-source]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        aiSsSearchSource = btn.dataset.aiSsSource === 'youtube' ? 'youtube' : 'auto';
+        document.querySelectorAll('[data-ai-ss-source]').forEach((b) => {
+          const on = b.dataset.aiSsSource === aiSsSearchSource;
+          b.className = on
+            ? (aiSsSearchSource === 'youtube' ? 'btn btn-youtube btn-xs' : 'btn btn-gold btn-xs')
+            : 'btn btn-glass btn-xs';
+        });
+        if (aiSsInput && aiSsInput.value.trim().length >= 2) {
+          searchAiSingStarCatalog(aiSsInput.value);
+        }
+      });
+    });
+
+    if (aiSsInput) {
+      aiSsInput.addEventListener('input', () => {
+        clearTimeout(aiSsSearchTimer);
+        const val = aiSsInput.value.trim();
+        if (val.length < 2) {
+          searchAiSingStarCatalog('');
+          return;
+        }
+        aiSsSearchTimer = setTimeout(() => searchAiSingStarCatalog(val), 240);
+      });
+    }
+
+    const aiSsSearchForm = document.getElementById('form-ai-singstar-search');
+    if (aiSsSearchForm) {
+      aiSsSearchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearTimeout(aiSsSearchTimer);
+        searchAiSingStarCatalog(aiSsInput ? aiSsInput.value : '');
+      });
+    }
+
+    document.querySelectorAll('[data-ai-ss-quick]').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const q = chip.dataset.aiSsQuick || '';
+        if (aiSsInput) aiSsInput.value = q;
+        searchAiSingStarCatalog(q);
+      });
+    });
+
+    if (aiSsResultsBox) {
+      aiSsResultsBox.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ai-ss-pick-idx]');
+        if (!btn) return;
+        const item = aiSsSearchResults[Number(btn.dataset.aiSsPickIdx)];
+        if (!item) return;
+        const ytUrl = item.youtubeId ? `https://www.youtube.com/watch?v=${item.youtubeId}` : '';
+        launchAiSingStarJob({
+          youtubeUrl: ytUrl,
+          query: `${item.artist} ${item.title}`,
+          title: item.title,
+          artist: item.artist
+        }, btn);
+      });
+    }
+
     const aiSingStarForm = document.getElementById('form-ai-singstar');
     if (aiSingStarForm) {
       aiSingStarForm.addEventListener('submit', async (e) => {
@@ -1282,37 +1465,19 @@
         const inputEl = document.getElementById('ai-singstar-input');
         const titleEl = document.getElementById('ai-singstar-title');
         const artistEl = document.getElementById('ai-singstar-artist');
-        const langEl = document.getElementById('ai-singstar-lang');
         const submitBtn = document.getElementById('btn-ai-singstar-submit');
         const val = (inputEl?.value || '').trim();
         if (val.length < 3) return;
-        const user = APP.getActiveUser();
-        if (submitBtn) {
-          submitBtn.disabled = true;
-          submitBtn.textContent = '⏳ Enviando a IA...';
-        }
-        try {
-          const resp = await fetch('/api/singstar/ai-generate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              youtubeUrl: val,
-              title: (titleEl?.value || '').trim(),
-              artist: (artistEl?.value || '').trim(),
-              language: langEl ? langEl.value : 'Spanish',
-              addedBy: user ? user.name : 'Bisent'
-            })
-          });
-          const data = await resp.json();
-          if (!resp.ok || !data.ok) throw new Error(data.error || 'No se pudo iniciar la IA');
+        const ok = await launchAiSingStarJob({
+          youtubeUrl: val,
+          query: val,
+          title: titleEl?.value || '',
+          artist: artistEl?.value || ''
+        }, submitBtn);
+        if (ok) {
           if (inputEl) inputEl.value = '';
           if (titleEl) titleEl.value = '';
           if (artistEl) artistEl.value = '';
-          APP.showToast('🤖', `IA UltraSinger procesando "${data.job.title}" (~2–4 min)...`);
-          await fetchAiSingStarJobs();
-        } catch (err) {
-          APP.showToast('⚠️', err.message || 'Error iniciando IA UltraSinger');
-        } finally {
           if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.textContent = '🤖 Generar SingStar';

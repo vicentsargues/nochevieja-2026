@@ -589,29 +589,64 @@
                 </div>
               </div>
 
-              <!-- AI UltraSinger Panel (YouTube -> SingStar .txt) -->
+              <!-- AI UltraSinger Panel (Search Music Catalog / YouTube -> SingStar .txt) -->
               <div class="usdb-subpanel ai-singstar-panel" id="ai-singstar-panel" style="margin-top:14px;">
                 <div class="usdb-subpanel-head">
-                  <strong>🤖 Crear Canción SingStar con IA (YouTube → Barritas y Puntos)</strong>
+                  <strong>🤖 Buscador IA SingStar (Cualquier canción → Barritas y Puntos)</strong>
                   <span class="badge badge-violet" id="ai-singstar-status-badge">⏳ Comprobando IA...</span>
                 </div>
                 <p style="font-size:0.78rem; color:var(--text-secondary); margin:6px 0 10px;">
-                  ¿Una canción de <strong>Desakato, Sons of Aguirre, Marea</strong> o cualquier tema no está en USDB? Pega el enlace de YouTube (o escribe canción y artista): la IA separa la voz, saca letra + notas SingStar y la añade sola a tu karaoke (~2–4 min en segundo plano).
+                  ¿No está en USDB? <strong>Busca aquí cualquier canción o grupo</strong> (igual que en el buscador de música): con 1 clic la IA busca el vídeo de YouTube, rellena título y artista solos, saca letra + notas SingStar y la añade a tu karaoke (~2–4 min).
                 </p>
-                <form id="form-ai-singstar" class="form-grid" style="gap:8px;">
-                  <div class="karaoke-search-row">
-                    <input class="input" id="ai-singstar-input" type="text" placeholder="Ej: https://youtu.be/... o 'Desakato Octubres Rotos'" required autocomplete="off" />
-                    <button type="submit" class="btn btn-magenta btn-sm" id="btn-ai-singstar-submit">🤖 Generar SingStar</button>
+
+                <!-- Fast Search Mode + Language Bar -->
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                  <div class="music-search-mode-bar" style="margin-bottom:0;">
+                    <button type="button" class="btn btn-gold btn-xs" data-ai-ss-source="auto">🎵 Canciones (Top Hits)</button>
+                    <button type="button" class="btn btn-glass btn-xs" data-ai-ss-source="youtube">▶️ YouTube Directo</button>
                   </div>
-                  <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <input class="input" id="ai-singstar-title" type="text" placeholder="Título (opcional, lo detecta de YouTube)" style="flex:1; min-width:160px;" />
-                    <input class="input" id="ai-singstar-artist" type="text" placeholder="Artista (opcional)" style="flex:1; min-width:150px;" />
-                    <select class="select" id="ai-singstar-lang" style="width:auto; min-width:120px;">
-                      <option value="Spanish" selected>🇪🇸 Español</option>
-                      <option value="English">🇬🇧 Inglés</option>
-                    </select>
-                  </div>
+                  <select class="select" id="ai-singstar-lang" style="width:auto; min-width:120px; padding:4px 10px; font-size:0.78rem;">
+                    <option value="Spanish" selected>🇪🇸 Letra Español</option>
+                    <option value="English">🇬🇧 Letra Inglés</option>
+                  </select>
+                </div>
+
+                <!-- Live Song Search Form -->
+                <form id="form-ai-singstar-search" class="karaoke-search-row">
+                  <input class="input" id="ai-singstar-search-input" type="search" placeholder="🔍 Busca canción o artista (ej. Desakato, Sons of Aguirre, Marea, Platero, Melendi...)" autocomplete="off" />
+                  <button type="submit" class="btn btn-cyan btn-sm" id="btn-ai-singstar-search">🔎 Buscar</button>
                 </form>
+
+                <!-- Quick Rock/Spanish Inspiration Chips -->
+                <div class="ai-dj-chips" style="margin-top:8px;">
+                  <button type="button" class="ai-chip-btn" data-ai-ss-quick="Desakato">🔥 Desakato</button>
+                  <button type="button" class="ai-chip-btn" data-ai-ss-quick="Sons of Aguirre">🎤 Sons of Aguirre</button>
+                  <button type="button" class="ai-chip-btn" data-ai-ss-quick="Marea">⚡ Marea</button>
+                  <button type="button" class="ai-chip-btn" data-ai-ss-quick="Platero y Tú">🎸 Platero y Tú</button>
+                  <button type="button" class="ai-chip-btn" data-ai-ss-quick="Melendi">💃 Melendi</button>
+                  <button type="button" class="ai-chip-btn" data-ai-ss-quick="La Fuga">🥁 La Fuga</button>
+                </div>
+
+                <!-- Live Search Results with 1-Click AI Generation -->
+                <div id="ai-singstar-search-results" class="usdb-results-box" style="margin-top:10px; display:none;"></div>
+
+                <!-- Optional Manual URL / Custom Title Fallback -->
+                <details style="margin-top:10px;">
+                  <summary style="cursor:pointer; font-size:0.76rem; color:var(--text-muted); font-weight:700;">
+                    🔗 ¿Prefieres pegar una URL exacta de YouTube o personalizar título/artista?
+                  </summary>
+                  <form id="form-ai-singstar" class="form-grid" style="gap:8px; margin-top:8px;">
+                    <div class="karaoke-search-row">
+                      <input class="input" id="ai-singstar-input" type="text" placeholder="Ej: https://youtu.be/... o 'Desakato Octubres Rotos'" required autocomplete="off" />
+                      <button type="submit" class="btn btn-magenta btn-sm" id="btn-ai-singstar-submit">🤖 Generar SingStar</button>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                      <input class="input" id="ai-singstar-title" type="text" placeholder="Título (opcional, lo detecta de YouTube)" style="flex:1; min-width:160px;" />
+                      <input class="input" id="ai-singstar-artist" type="text" placeholder="Artista (opcional)" style="flex:1; min-width:150px;" />
+                    </div>
+                  </form>
+                </details>
+
                 <div id="ai-singstar-jobs-list" style="margin-top:10px; display:flex; flex-direction:column; gap:8px;"></div>
               </div>
 
