@@ -18,3 +18,7 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: USDB_USER
+        sync: false
+      - key: USDB_PASSWORD
+        sync: false

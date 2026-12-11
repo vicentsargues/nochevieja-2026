@@ -11,6 +11,12 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { execFile } = require('child_process');
+const {
+  isValidUltraStarTxt,
+  convertTxtToAllKaraokeSong,
+  searchUsdbSongs,
+  fetchUsdbSongTxtAndMeta
+} = require('./lib/usdb-ultrastar');
 
 const PORT = Number(process.env.PORT || 8080);
 const ROOT_DIR = __dirname;
@@ -21,6 +27,8 @@ const SINGSTAR_INDEX_PATHS = [
 const APP_STATE_FILE = path.join(ROOT_DIR, 'party-app-state.json');
 const MUSIC_STATE_FILE = path.join(ROOT_DIR, 'party-music-state.json');
 const PHOTOS_STATE_FILE = path.join(ROOT_DIR, 'party-photos-state.json');
+const CUSTOM_SONGS_FILE = path.join(ROOT_DIR, 'party-custom-songs.json');
+const STATIC_ULTRASTAR_DIR = path.join(ROOT_DIR, 'data', 'ultrastar');
 const PHOTOS_DIR = path.join(ROOT_DIR, 'fotos-nochevieja');
 const YTDLP_EXE = path.join(ROOT_DIR, 'karaoke-local', '.venv', 'Scripts', 'yt-dlp.exe');
 const DEFAULT_DRIVE_FOLDER_URL = process.env.DRIVE_FOLDER_URL || 'https://drive.google.com/drive/folders/1Ai3rBVMgl2M7oKG50gfbzPRKqSjr9RIb';
@@ -33,6 +41,8 @@ const SPOTIFY_CLIENT_SECRET = (process.env.SPOTIFY_CLIENT_SECRET || '').trim();
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
 const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
 const OPENAI_API_KEY = (process.env.OPENAI_API_KEY || '').trim();
+const USDB_USER = (process.env.USDB_USER || '').trim();
+const USDB_PASSWORD = (process.env.USDB_PASSWORD || '').trim();
 
 if (!fs.existsSync(PHOTOS_DIR)) {
   fs.mkdirSync(PHOTOS_DIR, { recursive: true });
@@ -76,9 +86,113 @@ function getLanIp() {
   return candidates.length ? candidates[0].ip : 'localhost';
 }
 
-/* ---------- SingStar / AllKaraoke Catalog Loader ---------- */
+/* ---------- SingStar / AllKaraoke Catalog Loader + Custom UltraStar Songs ---------- */
 let singstarCatalog = [];
 let singstarLoadedAt = 0;
+let customUltraStarSongs = [];
+
+function normalizeCustomSongRecord(rec) {
+  if (!rec || !rec.txt) return null;
+  try {
+    const converted = convertTxtToAllKaraokeSong(rec.txt, {
+      overrideVideo: rec.video || '',
+      fixSpanish: false,
+      sourceUrl: rec.sourceUrl || ''
+    });
+    const s = converted.song;
+    return {
+      id: rec.id || s.id,
+      title: s.title || rec.title || 'Sin título',
+      artist: s.artist || rec.artist || 'Artista',
+      year: s.year || rec.year || '',
+      genre: s.genre || rec.genre || '',
+      language: Array.isArray(s.language) && s.language.length ? s.language : ['Spanish'],
+      isDuet: Boolean(converted.isDuet),
+      video: s.video || '',
+      source: rec.source || 'txt',
+      usdbId: rec.usdbId || '',
+      sourceUrl: rec.sourceUrl || s.sourceUrl || '',
+      addedBy: rec.addedBy || 'Bisent',
+      addedAt: rec.addedAt || new Date().toISOString(),
+      txt: converted.cleanTxt
+    };
+  } catch (_) {
+    return null;
+  }
+}
+
+function loadCustomUltraStarSongsLocal() {
+  const map = new Map();
+  // 1. Static repo .txt files in data/ultrastar/
+  try {
+    if (fs.existsSync(STATIC_ULTRASTAR_DIR)) {
+      for (const file of fs.readdirSync(STATIC_ULTRASTAR_DIR)) {
+        if (!file.toLowerCase().endsWith('.txt')) continue;
+        const raw = fs.readFileSync(path.join(STATIC_ULTRASTAR_DIR, file), 'utf-8');
+        const rec = normalizeCustomSongRecord({ txt: raw, source: 'repo', addedBy: 'Catálogo Fiesta' });
+        if (rec) map.set(rec.id, rec);
+      }
+    }
+  } catch (_) {}
+
+  // 2. Runtime JSON file
+  try {
+    if (fs.existsSync(CUSTOM_SONGS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CUSTOM_SONGS_FILE, 'utf-8'));
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          const rec = normalizeCustomSongRecord(item);
+          if (rec) map.set(rec.id, rec);
+        }
+      }
+    }
+  } catch (_) {}
+
+  customUltraStarSongs = Array.from(map.values());
+  return customUltraStarSongs;
+}
+
+function saveCustomUltraStarSongs(skipCloud = false) {
+  try {
+    fs.writeFileSync(CUSTOM_SONGS_FILE, JSON.stringify(customUltraStarSongs, null, 2), 'utf-8');
+  } catch (_) {}
+  if (!skipCloud) scheduleCloudDbSave();
+}
+
+function upsertCustomUltraStarSong(record) {
+  const clean = normalizeCustomSongRecord(record);
+  if (!clean) throw new Error('Archivo UltraStar .txt no válido');
+  const idx = customUltraStarSongs.findIndex((s) => s.id === clean.id);
+  if (idx >= 0) {
+    customUltraStarSongs[idx] = clean;
+  } else {
+    customUltraStarSongs.unshift(clean);
+  }
+  saveCustomUltraStarSongs();
+  return clean;
+}
+
+function buildPublicCustomSongSummary(rec) {
+  return {
+    id: rec.id,
+    title: rec.title,
+    artist: rec.artist,
+    year: rec.year || '',
+    genre: rec.genre || '',
+    language: rec.language || ['Spanish'],
+    isDuet: Boolean(rec.isDuet),
+    isCustom: true,
+    video: rec.video || '',
+    source: rec.source || 'txt',
+    usdbId: rec.usdbId || '',
+    sourceUrl: rec.sourceUrl || '',
+    addedBy: rec.addedBy || 'Bisent',
+    addedAt: rec.addedAt || '',
+    txt: rec.txt
+  };
+}
+
+loadCustomUltraStarSongsLocal();
 
 function loadSingStarCatalog() {
   try {
@@ -1235,12 +1349,100 @@ function savePhotosState() {
 }
 
 /* ---------- Shared Real-Time App State (Points, Drinks, Cocktails, Duels, Schedule) ---------- */
+const REMOVED_GUEST_IDS = new Set(['keka', 'husband']);
+
+function sanitizeSharedAppState(st) {
+  if (!st || !Array.isArray(st.guests)) return st;
+  let changed = false;
+
+  const nextGuests = st.guests.filter((g) => !REMOVED_GUEST_IDS.has(g && g.id));
+  if (nextGuests.length !== st.guests.length) {
+    st.guests = nextGuests;
+    changed = true;
+  }
+
+  if (Array.isArray(st.cocktails)) {
+    const nextCocktails = st.cocktails.filter((c) => !REMOVED_GUEST_IDS.has(c && c.guestId));
+    if (nextCocktails.length !== st.cocktails.length) {
+      st.cocktails = nextCocktails;
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(st.pendingDrinks)) {
+    const nextDrinks = st.pendingDrinks.filter(
+      (d) => !REMOVED_GUEST_IDS.has(d && d.toGuestId) && !REMOVED_GUEST_IDS.has(d && d.fromGuestId)
+    );
+    if (nextDrinks.length !== st.pendingDrinks.length) {
+      st.pendingDrinks = nextDrinks;
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(st.schedule)) {
+    st.schedule.forEach((p) => {
+      if (p && p.host === 'Los 10 Bartenders') {
+        p.host = 'Los 8 Bartenders';
+        changed = true;
+      }
+    });
+  }
+
+  if (Array.isArray(st.karaoke)) {
+    st.karaoke.forEach((k) => {
+      if (!k || typeof k.singer !== 'string') return;
+      if (/keka|husband/i.test(k.singer)) {
+        k.singer = k.singer
+          .replace(/Lucía Fagoaga\s*&\s*La China Keka/i, 'Lucía Fagoaga & Esther')
+          .replace(/Cristian\s*&\s*Keka's Husband/i, 'Cristian & Josito')
+          .replace(/La China Keka|Keka's Husband/gi, 'Todos');
+        changed = true;
+      }
+      if (/Los 10 a coro/i.test(k.singer)) {
+        k.singer = 'Los 8 a coro';
+        changed = true;
+      }
+    });
+  }
+
+  if (Array.isArray(st.karaokeTwists)) {
+    st.karaokeTwists = st.karaokeTwists.map((t) => {
+      if (typeof t === 'string' && /keka|husband/i.test(t)) {
+        changed = true;
+        return '🥚 Dedicándosela a la calva brillante de Marcos';
+      }
+      return t;
+    });
+  }
+
+  if (Array.isArray(st.rouletteChallenges)) {
+    st.rouletteChallenges = st.rouletteChallenges.map((t) => {
+      if (typeof t === 'string' && /keka|husband/i.test(t)) {
+        changed = true;
+        return '🥘 Tributo a Koki: imita al chef removiendo la paella 10s o bebes tú';
+      }
+      return t;
+    });
+  }
+
+  if ('husbandUnlocked' in st) {
+    delete st.husbandUnlocked;
+    changed = true;
+  }
+
+  return { state: st, changed };
+}
+
 function loadAppStateLocal() {
   try {
     if (fs.existsSync(APP_STATE_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(APP_STATE_FILE, 'utf-8'));
       if (parsed && Array.isArray(parsed.guests) && Array.isArray(parsed.schedule)) {
-        return parsed;
+        const res = sanitizeSharedAppState(parsed);
+        if (res.changed) {
+          try { fs.writeFileSync(APP_STATE_FILE, JSON.stringify(res.state, null, 2), 'utf-8'); } catch (_) {}
+        }
+        return res.state;
       }
     }
   } catch (_) {}
@@ -1306,7 +1508,8 @@ async function saveCloudDbNow() {
     photosState: {
       photos: photosState.photos,
       driveFolderUrl: photosState.driveFolderUrl || DEFAULT_DRIVE_FOLDER_URL
-    }
+    },
+    customUltraStarSongs
   };
 
   if (UPSTASH_URL && UPSTASH_TOKEN) {
@@ -1395,8 +1598,12 @@ async function loadCloudDbOnStartup() {
   if (!db) return;
 
   if (db.appState && Array.isArray(db.appState.guests) && Array.isArray(db.appState.schedule) && !sharedAppState) {
-    sharedAppState = db.appState;
+    const cleaned = sanitizeSharedAppState(db.appState);
+    sharedAppState = cleaned.state;
     try { fs.writeFileSync(APP_STATE_FILE, JSON.stringify(sharedAppState, null, 2), 'utf-8'); } catch (_) {}
+    if (cleaned.changed) {
+      scheduleCloudDbSave();
+    }
     console.log(`[CloudDB] Estado compartido restaurado desde ${cloudDbMode}`);
   }
 
@@ -1411,6 +1618,17 @@ async function loadCloudDbOnStartup() {
     if (db.photosState.driveFolderUrl && !photosState.driveFolderUrl) {
       photosState.driveFolderUrl = db.photosState.driveFolderUrl;
     }
+  }
+
+  if (Array.isArray(db.customUltraStarSongs) && db.customUltraStarSongs.length > 0) {
+    const map = new Map(customUltraStarSongs.map((s) => [s.id, s]));
+    for (const item of db.customUltraStarSongs) {
+      const rec = normalizeCustomSongRecord(item);
+      if (rec && !map.has(rec.id)) map.set(rec.id, rec);
+    }
+    customUltraStarSongs = Array.from(map.values());
+    saveCustomUltraStarSongs(true);
+    console.log(`[CloudDB] ${customUltraStarSongs.length} canciones UltraStar custom restauradas`);
   }
 }
 
@@ -1589,9 +1807,24 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  /* ---- API: SingStar / AllKaraoke Catalog Search ---- */
+  /* ---- API: SingStar / AllKaraoke Catalog Search (built-in + custom UltraStar) ---- */
   if (pathname === '/api/singstar/search' && req.method === 'GET') {
-    const catalog = loadSingStarCatalog();
+    const builtInCatalog = loadSingStarCatalog();
+    const customEntries = customUltraStarSongs.map((s) => ({
+      id: s.id,
+      title: s.title,
+      artist: s.artist,
+      year: s.year || '',
+      genre: s.genre || '',
+      language: Array.isArray(s.language) ? s.language : ['Spanish'],
+      isDuet: Boolean(s.isDuet),
+      isCustom: true,
+      video: s.video || '',
+      searchBlob: `${s.title || ''} ${s.artist || ''} ${s.genre || ''} ${(s.language || []).join(' ')}`.toLowerCase()
+    }));
+    const customIds = new Set(customEntries.map((c) => c.id));
+    const catalog = [...customEntries, ...builtInCatalog.filter((b) => !customIds.has(b.id))];
+
     const q = (parsedUrl.searchParams.get('q') || '').trim().toLowerCase();
     const lang = (parsedUrl.searchParams.get('lang') || 'all').trim();
     const duetOnly = parsedUrl.searchParams.get('duet') === '1';
@@ -1613,9 +1846,219 @@ const server = http.createServer(async (req, res) => {
     const results = filtered.slice(0, limit).map(({ searchBlob, ...clean }) => clean);
     sendJson(res, 200, {
       totalCatalog: catalog.length,
+      customCount: customEntries.length,
       totalMatches,
       results
     });
+    return;
+  }
+
+  /* ---- API: Custom UltraStar Songs List ---- */
+  if (pathname === '/api/singstar/custom-songs' && req.method === 'GET') {
+    sendJson(res, 200, {
+      ok: true,
+      usdbConfigured: Boolean(USDB_USER && USDB_PASSWORD),
+      songs: customUltraStarSongs.map(buildPublicCustomSongSummary)
+    });
+    return;
+  }
+
+  /* ---- API: Export Custom Songs as AllKaraoke IndexedDB Song Objects (for Bookmarklet) ---- */
+  if (pathname === '/api/singstar/custom-songs/export' && req.method === 'GET') {
+    const exported = [];
+    for (const rec of customUltraStarSongs) {
+      try {
+        const { song } = convertTxtToAllKaraokeSong(rec.txt, {
+          overrideVideo: rec.video || '',
+          fixSpanish: false,
+          sourceUrl: rec.sourceUrl || ''
+        });
+        exported.push(song);
+      } catch (_) {}
+    }
+    sendJson(res, 200, {
+      ok: true,
+      count: exported.length,
+      songs: exported
+    });
+    return;
+  }
+
+  /* ---- API: Download Custom UltraStar .txt ---- */
+  if (pathname === '/api/singstar/custom-songs/download' && req.method === 'GET') {
+    const id = (parsedUrl.searchParams.get('id') || '').trim();
+    const found = customUltraStarSongs.find((s) => s.id === id);
+    if (!found) {
+      sendJson(res, 404, { error: 'Canción custom no encontrada' });
+      return;
+    }
+    const safeName = `${found.id.replace(/[^a-z0-9-_]/gi, '_')}.txt`;
+    res.writeHead(200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${safeName}"`,
+      'Access-Control-Allow-Origin': '*'
+    });
+    res.end(found.txt);
+    return;
+  }
+
+  /* ---- API: Search USDB (usdb.animux.de) ---- */
+  if (pathname === '/api/singstar/usdb/search' && req.method === 'GET') {
+    const q = (parsedUrl.searchParams.get('q') || '').trim();
+    const lang = (parsedUrl.searchParams.get('lang') || 'all').trim();
+    const limit = Math.min(40, Math.max(10, Number(parsedUrl.searchParams.get('limit') || 25)));
+
+    if (!USDB_USER || !USDB_PASSWORD) {
+      sendJson(res, 503, {
+        ok: false,
+        usdbConfigured: false,
+        error: 'Falta configurar USDB_USER y USDB_PASSWORD en las variables de entorno de Render (con tu cuenta gratuita de usdb.animux.de).'
+      });
+      return;
+    }
+    if (q.length < 2) {
+      sendJson(res, 200, { ok: true, usdbConfigured: true, results: [] });
+      return;
+    }
+    try {
+      const results = await searchUsdbSongs(q, { lang, limit, user: USDB_USER, pass: USDB_PASSWORD });
+      sendJson(res, 200, { ok: true, usdbConfigured: true, results });
+    } catch (e) {
+      sendJson(res, 502, { ok: false, usdbConfigured: true, error: e.message || 'Error consultando USDB' });
+    }
+    return;
+  }
+
+  /* ---- API: Import song from USDB by songId ---- */
+  if (pathname === '/api/singstar/usdb/import' && req.method === 'POST') {
+    if (!USDB_USER || !USDB_PASSWORD) {
+      sendJson(res, 503, {
+        ok: false,
+        error: 'Falta configurar USDB_USER y USDB_PASSWORD en Render.'
+      });
+      return;
+    }
+    try {
+      const body = await readJsonBody(req);
+      const songId = String(body.songId || '').trim();
+      const fixSpanish = body.fixSpanish !== false;
+      const addedBy = String(body.addedBy || 'Bisent').trim().slice(0, 60);
+
+      const fetched = await fetchUsdbSongTxtAndMeta(songId, { user: USDB_USER, pass: USDB_PASSWORD });
+      const initial = convertTxtToAllKaraokeSong(fetched.rawTxt, {
+        fixSpanish,
+        fallbackVideo: fetched.commentYoutubeId,
+        sourceUrl: fetched.sourceUrl
+      });
+
+      let ytId = initial.song.video || fetched.commentYoutubeId || '';
+      if (!ytId && (initial.song.artist || initial.song.title)) {
+        ytId = await resolveYouTubeIdViaWeb(`${initial.song.artist} ${initial.song.title} official video`);
+      }
+
+      const finalConverted = convertTxtToAllKaraokeSong(fetched.rawTxt, {
+        fixSpanish,
+        overrideVideo: ytId,
+        sourceUrl: fetched.sourceUrl
+      });
+
+      const saved = upsertCustomUltraStarSong({
+        id: finalConverted.song.id,
+        title: finalConverted.song.title,
+        artist: finalConverted.song.artist,
+        year: finalConverted.song.year,
+        genre: finalConverted.song.genre,
+        language: finalConverted.song.language,
+        video: finalConverted.song.video,
+        source: 'usdb',
+        usdbId: fetched.songId,
+        sourceUrl: fetched.sourceUrl,
+        addedBy,
+        txt: finalConverted.cleanTxt
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        song: buildPublicCustomSongSummary(saved),
+        totalCustom: customUltraStarSongs.length
+      });
+    } catch (e) {
+      sendJson(res, 400, { ok: false, error: e.message || 'No se pudo importar la canción desde USDB' });
+    }
+    return;
+  }
+
+  /* ---- API: Add custom UltraStar .txt manually (upload or paste) ---- */
+  if (pathname === '/api/singstar/custom-songs/add' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req, 3e6);
+      const rawTxt = String(body.txt || '').trim();
+      const youtubeUrl = String(body.youtubeUrl || '').trim();
+      const fixSpanish = body.fixSpanish !== false;
+      const addedBy = String(body.addedBy || 'Bisent').trim().slice(0, 60);
+
+      if (!isValidUltraStarTxt(rawTxt)) {
+        sendJson(res, 400, {
+          ok: false,
+          error: 'El texto no parece un archivo UltraStar .txt válido (debe contener #TITLE, #ARTIST, #BPM y líneas de notas).'
+        });
+        return;
+      }
+
+      const initial = convertTxtToAllKaraokeSong(rawTxt, {
+        fixSpanish,
+        overrideVideo: youtubeUrl
+      });
+
+      let ytId = initial.song.video || '';
+      if (!ytId && (initial.song.artist || initial.song.title)) {
+        ytId = await resolveYouTubeIdViaWeb(`${initial.song.artist} ${initial.song.title} official video`);
+      }
+
+      const finalConverted = convertTxtToAllKaraokeSong(rawTxt, {
+        fixSpanish,
+        overrideVideo: ytId
+      });
+
+      const saved = upsertCustomUltraStarSong({
+        id: finalConverted.song.id,
+        title: finalConverted.song.title,
+        artist: finalConverted.song.artist,
+        year: finalConverted.song.year,
+        genre: finalConverted.song.genre,
+        language: finalConverted.song.language,
+        video: finalConverted.song.video,
+        source: String(body.source || 'txt'),
+        sourceUrl: String(body.sourceUrl || ''),
+        addedBy,
+        txt: finalConverted.cleanTxt
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        song: buildPublicCustomSongSummary(saved),
+        totalCustom: customUltraStarSongs.length
+      });
+    } catch (e) {
+      sendJson(res, 400, { ok: false, error: e.message || 'Error guardando el archivo .txt' });
+    }
+    return;
+  }
+
+  /* ---- API: Delete custom UltraStar song ---- */
+  if (pathname === '/api/singstar/custom-songs/delete' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const id = String(body.id || '').trim();
+      const idx = customUltraStarSongs.findIndex((s) => s.id === id);
+      if (idx >= 0) {
+        customUltraStarSongs.splice(idx, 1);
+        saveCustomUltraStarSongs();
+      }
+      sendJson(res, 200, { ok: true, totalCustom: customUltraStarSongs.length });
+    } catch (e) {
+      sendJson(res, 400, { ok: false, error: e.message });
+    }
     return;
   }
 
@@ -2095,6 +2538,7 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: 'Estado inválido' });
         return;
       }
+      sanitizeSharedAppState(nextState);
       const forceReset = Boolean(body.forceReset);
       const baseRevision = Number(body.baseRevision || 0);
 

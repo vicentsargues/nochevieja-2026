@@ -457,7 +457,7 @@ function doPost(e) {
         });
         if (resp.ok) {
           closeModal('modal-drive-setup');
-          APP.showToast('☁️', '¡Configuración de Google Drive guardada para los 10!');
+          APP.showToast('☁️', '¡Configuración de Google Drive guardada para los 8!');
         }
       } catch (_) {
         APP.showToast('⚠️', 'No se pudo guardar la configuración en el servidor.');

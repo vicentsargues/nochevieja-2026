@@ -12,7 +12,6 @@ window.NYE_DEFAULT_DATA = {
   jositoTreats: 3,
   vicenOvations: 47,
   cristianChapas: 12,
-  husbandUnlocked: false,
 
   guests: [
     {
@@ -55,32 +54,6 @@ window.NYE_DEFAULT_DATA = {
       stats: { aguante: 92, karaoke: 91, peligro: 88 }
     },
     {
-      id: 'keka',
-      name: 'La China Keka',
-      alias: 'Reina del Brillo & Guardiana del Secreto ✨',
-      emoji: '👑',
-      color: 'linear-gradient(135deg, #ff4d94, #9b7bff)',
-      special: null,
-      rsvp: 'confirmed',
-      seat: 'VIP-03',
-      points: 25,
-      bio: 'Trae el glamour, el salseo y a un novio cuyo nombre real sigue siendo secreto de Estado clasificado por la CIA.',
-      stats: { aguante: 95, karaoke: 94, peligro: 90 }
-    },
-    {
-      id: 'husband',
-      name: "Keka's Husband",
-      alias: 'Personaje Bloqueado 🔒 (Nombre TBD)',
-      emoji: '🕵️',
-      color: 'linear-gradient(135deg, #6366f1, #3b0764)',
-      special: 'mystery',
-      rsvp: 'confirmed',
-      seat: 'VIP-04 (Asiento Incógnito)',
-      points: 25,
-      bio: 'El invitado más misterioso de la Gala 2026. ¿Cómo se llama realmente? Haz clic en desbloquear en cuanto alguien tenga valor de preguntárselo.',
-      stats: { aguante: 85, karaoke: 75, peligro: 95 }
-    },
-    {
       id: 'rodrigo',
       name: 'Rodrigo',
       alias: 'Arruinado en Cartitas & Mierdas Varias 🃏💸',
@@ -88,7 +61,7 @@ window.NYE_DEFAULT_DATA = {
       color: 'linear-gradient(135deg, #34d399, #059669)',
       special: 'rodrigo',
       rsvp: 'confirmed',
-      seat: 'VIP-05 (Pagado a plazos)',
+      seat: 'VIP-03 (Pagado a plazos)',
       points: 25,
       bio: 'Tal y como le entra el dinero en la cuenta se lo funde al segundo en sobrecitos de cartitas y mierdas coleccionables. Su cuenta bancaria tiembla cada vez que pisa una tienda friki.',
       stats: { aguante: 89, karaoke: 80, peligro: 87 }
@@ -101,7 +74,7 @@ window.NYE_DEFAULT_DATA = {
       color: 'linear-gradient(135deg, #38bdf8, #818cf8)',
       special: 'cristian',
       rsvp: 'confirmed',
-      seat: 'VIP-06 (Con micrófono silenciado)',
+      seat: 'VIP-04 (Con micrófono silenciado)',
       points: 25,
       bio: 'Más pesado que una vaca en brazos y habla hasta debajo del agua. Le preguntas la hora y te suelta un monólogo de 45 minutos sin respirar. Eso sí, nunca hay silencios incómodos.',
       stats: { aguante: 95, karaoke: 86, peligro: 91 }
@@ -114,7 +87,7 @@ window.NYE_DEFAULT_DATA = {
       color: 'linear-gradient(135deg, #fb7185, #e11d48)',
       special: null,
       rsvp: 'confirmed',
-      seat: 'VIP-07',
+      seat: 'VIP-05',
       points: 25,
       bio: 'Mantiene la correa corta de Josito y controla el ritmo de la fiesta. Siempre lista para un brindis, un pique sano y un temazo a pleno pulmón.',
       stats: { aguante: 93, karaoke: 94, peligro: 85 }
@@ -127,7 +100,7 @@ window.NYE_DEFAULT_DATA = {
       color: 'linear-gradient(135deg, #2ee6d6, #f6c453)',
       special: 'josito',
       rsvp: 'confirmed',
-      seat: 'VIP-08 (A los pies de Esther)',
+      seat: 'VIP-06 (A los pies de Esther)',
       points: 25,
       bio: 'Buen chico certificado 10/10. Si le das una chuche o le acercas un cóctel, mueve la cola y se apunta a cualquier karaoke sin protestar.',
       stats: { aguante: 90, karaoke: 87, peligro: 83 }
@@ -140,7 +113,7 @@ window.NYE_DEFAULT_DATA = {
       color: 'linear-gradient(135deg, #a855f7, #ec4899)',
       special: 'marcos',
       rsvp: 'confirmed',
-      seat: 'VIP-09 (Llegó tras 3 transbordos)',
+      seat: 'VIP-07 (Llegó tras 3 transbordos)',
       points: 25,
       bio: 'Su calva deslumbra más que los fuegos artificiales de las 00:00. No tiene coche y vive tan absurdamente lejos que necesita pasaporte y 3 buses para llegar, pero luego es el último en irse.',
       stats: { aguante: 98, karaoke: 88, peligro: 94 }
@@ -251,7 +224,7 @@ window.NYE_DEFAULT_DATA = {
       title: 'MasterChef Cócteles: Barra Libre de Autor & Cata',
       desc: '¡Arranca la barra a las 17:00! Cada uno prepara su cóctel estrella y nos pasamos toda la tarde probando cóctelcillos y puntuándolos en la app. Lucía supervisa que se haga exactamente como ella mande.',
       category: 'cocteles',
-      host: 'Los 10 Bartenders',
+      host: 'Los 8 Bartenders',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -348,22 +321,6 @@ window.NYE_DEFAULT_DATA = {
       votes: [{ voter: 'Demo Inicial', sabor: 9, estetica: 9, originalidad: 8, peligro: 9 }]
     },
     {
-      id: 'c-keka',
-      guestId: 'keka',
-      name: 'Dragón de Medianoche',
-      ingredients: 'Ginebra rosa, puré de lichi, lima fresca, tónica premium y purpurina comestible.',
-      vibe: 'Glamour Letal ✨',
-      votes: [{ voter: 'Demo Inicial', sabor: 9, estetica: 10, originalidad: 9, peligro: 7 }]
-    },
-    {
-      id: 'c-husband',
-      guestId: 'husband',
-      name: 'El Incógnito Sour',
-      ingredients: 'Receta secreta de identidad clasificada (cítrico, misterioso y sorprendentemente bueno).',
-      vibe: 'Top Secret 🕵️',
-      votes: [{ voter: 'Demo Inicial', sabor: 8, estetica: 8, originalidad: 9, peligro: 8 }]
-    },
-    {
       id: 'c-lucia',
       guestId: 'lucia',
       name: 'Por Mis Ovarios 2027',
@@ -415,11 +372,11 @@ window.NYE_DEFAULT_DATA = {
 
   karaoke: [
     { id: 'k-1', song: 'La Raja de tu Falda', artist: 'Estopa', singer: 'Coquicer (Koki) & Bisent Sargues', sung: false, rating: null, twist: null },
-    { id: 'k-2', song: 'Nochentera', artist: 'Vicco', singer: 'Lucía Fagoaga & La China Keka', sung: false, rating: null, twist: null },
+    { id: 'k-2', song: 'Nochentera', artist: 'Vicco', singer: 'Lucía Fagoaga & Esther', sung: false, rating: null, twist: null },
     { id: 'k-3', song: 'A Quién Le Importa', artist: 'Fangoria', singer: 'Esther & Josito', sung: false, rating: null, twist: null },
-    { id: 'k-4', song: 'Bohemian Rhapsody', artist: 'Queen', singer: 'Los 10 a coro', sung: false, rating: null, twist: null },
+    { id: 'k-4', song: 'Bohemian Rhapsody', artist: 'Queen', singer: 'Los 8 a coro', sung: false, rating: null, twist: null },
     { id: 'k-5', song: 'Mi Gran Noche', artist: 'Raphael', singer: 'Marcos & Rodrigo', sung: false, rating: null, twist: null },
-    { id: 'k-6', song: 'Dime', artist: 'Beth', singer: "Cristian & Keka's Husband", sung: false, rating: null, twist: null },
+    { id: 'k-6', song: 'Dime', artist: 'Beth', singer: 'Cristian & Josito', sung: false, rating: null, twist: null },
     { id: 'k-7', song: 'Cuando Zarpa el Amor', artist: 'Camela', singer: 'Todos sin vergüenza', sung: false, rating: null, twist: 'De rodillas en el estribillo' }
   ],
 
@@ -480,7 +437,7 @@ window.NYE_DEFAULT_DATA = {
     '🎭 Modo Drama Máximo (de rodillas en el estribillo)',
     '🥂 Cantando con la copa en la mano sin derramar ni una gota',
     '💃 Con coreografía improvisada obligatoria',
-    '🕵️ Dedicándosela mirando fijamente a Keka\'s Husband',
+    '🥚 Dedicándosela a la calva brillante de Marcos',
     '🗣️ Con acento argentino o mexicano todo el tema',
     '👑 Aprobación obligatoria de Lucía (si no le gusta, trago)',
     '🔥 Modo Koki Desatado: gritando el estribillo al 200%',
@@ -510,7 +467,7 @@ window.NYE_DEFAULT_DATA = {
     '🔥 Koki Desatado: tiene noche libre, elige víctima para chupito inmediato',
     '🏆 Tributo a Bisent: todos aplauden al puto amo de la web y brindan',
     '🐶 Modo Josito: suelta un "Guau" mirando a Esther o doble trago',
-    "🕵️ Interroga a Keka's Husband: hazle 1 pregunta incómoda o bebes tú",
+    '🥘 Tributo a Koki: imita al chef removiendo la paella 10s o bebes tú',
     '🎤 Estribillo exprés: canta 10s de Camela ahora mismo o pierdes 15 pts',
     '🍸 Ruleta Coctelera: trago obligatorio del cóctel de tu vecino izquierdo',
     '📱 Última Foto: enseña la última foto de tu galería o bebe doble',
@@ -547,7 +504,7 @@ window.NYE_DEFAULT_DATA = {
 
 /**
  * Construye el estado completamente en blanco ("todo a cero"):
- * - Mantiene a los 10 invitados, sus fichas/chistes y la estructura del planning, tienda y ruleta.
+ * - Mantiene a los 8 invitados, sus fichas/chistes y la estructura del planning, tienda y ruleta.
  * - Pone TODOS los puntos y contadores a 0.
  * - Deja todos los cócteles vacíos ("Rellena aquí tu cóctel") y sin votos ni ganadores.
  * - Vacía canciones del karaoke, comentarios de la cápsula, tragos pendientes y victorias de juegos.
@@ -570,7 +527,6 @@ window.NYE_BUILD_BLANK_DATA = function (preserveSettings) {
   base.jositoTreats = 0;
   base.vicenOvations = 0;
   base.cristianChapas = 0;
-  base.husbandUnlocked = false;
   base.duelHistory = [];
 
   base.guests = base.guests.map((g) => ({

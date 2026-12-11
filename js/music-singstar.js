@@ -20,9 +20,30 @@
   let singstarSongs = [];
   let selectedDuelSong = null;
 
+  function isLocalOrLanHost(host) {
+    const h = String(host || '').toLowerCase();
+    if (!h || h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
+    if (/^192\.168\.\d+\.\d+$/.test(h)) return true;
+    if (/^10\.\d+\.\d+\.\d+$/.test(h)) return true;
+    if (/^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(h)) return true;
+    return false;
+  }
+
+  function isLoopbackUrl(url) {
+    return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(String(url || '').trim());
+  }
+
+  function isRemotePublicDeployment() {
+    return IS_HTTP_SERVER && !isLocalOrLanHost(window.location.hostname);
+  }
+
   function getConfiguredSingStarUrl() {
     const st = APP.getState();
-    return (st.singstarServerUrl || 'http://localhost:3000').trim().replace(/\/+$/, '') || 'http://localhost:3000';
+    const raw = (st.singstarServerUrl || 'http://localhost:3000').trim().replace(/\/+$/, '') || 'http://localhost:3000';
+    if (IS_HTTP_SERVER && isLocalOrLanHost(window.location.hostname) && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' && isLoopbackUrl(raw)) {
+      return raw.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${window.location.hostname}`);
+    }
+    return raw;
   }
 
   function getActiveSingStarBaseUrl() {
@@ -39,14 +60,16 @@
     const base = getActiveSingStarBaseUrl();
     const gameBtn = document.getElementById('btn-open-singstar-game');
     const micBtn = document.getElementById('btn-open-singstar-mic');
+    const convertBtn = document.getElementById('btn-open-singstar-convert');
     const setupBtn = document.getElementById('btn-open-singstar-setup');
     const settingsInput = document.getElementById('settings-singstar-url');
     const launchDuelBtn = document.getElementById('btn-launch-duel-singstar');
 
     if (gameBtn) gameBtn.href = `${base}/game`;
     if (micBtn) micBtn.href = `${base}/remote-mic`;
+    if (convertBtn) convertBtn.href = `${base}/convert`;
     if (setupBtn) setupBtn.href = `${base}/quick-setup`;
-    if (settingsInput) settingsInput.value = getConfiguredSingStarUrl();
+    if (settingsInput) settingsInput.value = (APP.getState().singstarServerUrl || 'http://localhost:3000').trim();
     if (launchDuelBtn) {
       launchDuelBtn.href = selectedDuelSong
         ? buildSingStarSongUrl(selectedDuelSong.id)
@@ -59,6 +82,22 @@
     const hintEl = document.getElementById('singstar-server-hint');
     const configured = getConfiguredSingStarUrl();
     const shortHost = configured.replace(/^https?:\/\//, '');
+
+    // On public cloud deployments (Render/HTTPS), skip localhost:3000 check and use allkaraoke.party immediately
+    if (isRemotePublicDeployment() && isLoopbackUrl(configured)) {
+      singstarLocalOnline = false;
+      updateSingStarLinks();
+      renderSingStarSongs();
+      if (statusEl) {
+        statusEl.className = 'badge badge-cyan';
+        statusEl.textContent = '🌐 Web Activa (allkaraoke.party)';
+      }
+      if (hintEl) {
+        hintEl.innerHTML = 'Conectado a <strong>allkaraoke.party</strong> online (8.374 canciones, barras de afinación y móviles como micro desde cualquier sitio). Usa <strong>➕ Añadir .txt</strong> para importar canciones UltraStar.';
+      }
+      if (showToastMsg) APP.showToast('🌐', 'Usando allkaraoke.party online (funciona desde cualquier móvil/PC).');
+      return;
+    }
 
     if (statusEl) {
       statusEl.className = 'badge badge-muted';
@@ -80,12 +119,12 @@
         renderSingStarSongs();
         if (statusEl) {
           statusEl.className = 'badge badge-emerald';
-          statusEl.textContent = `🟢 Local Activo (${shortHost})`;
+          statusEl.textContent = `🟢 Activo (${shortHost})`;
         }
         if (hintEl) {
-          hintEl.innerHTML = 'Servidor <strong>AllKaraoke SingStar Local</strong> conectado. Barras de afinación en tiempo real, modo duelo 1v1 y <strong>móviles como micrófonos inalámbricos</strong>.';
+          hintEl.innerHTML = `Servidor <strong>AllKaraoke SingStar</strong> conectado en <code>${APP.esc(shortHost)}</code>. Barras de afinación en tiempo real, modo duelo 1v1 y <strong>móviles como micrófonos inalámbricos</strong>.`;
         }
-        if (showToastMsg) APP.showToast('🟢', `SingStar Local activo en ${shortHost}`);
+        if (showToastMsg) APP.showToast('🟢', `SingStar activo en ${shortHost}`);
       })
       .catch(() => {
         clearTimeout(timer);
@@ -97,7 +136,7 @@
           statusEl.textContent = '🌐 Web Activa (allkaraoke.party)';
         }
         if (hintEl) {
-          hintEl.innerHTML = 'Usando <strong>allkaraoke.party</strong> online (o arranca <code>INICIAR_SINGSTAR.bat</code> para correrlo 100 % en tu servidor local). ¡Las 8.374 canciones y móviles-micro funcionan igual!';
+          hintEl.innerHTML = 'Usando <strong>allkaraoke.party</strong> online automáticamente (8.374 canciones y móviles-micro). Usa <strong>➕ Añadir .txt</strong> para importar temas UltraStar.';
         }
         if (showToastMsg) APP.showToast('🌐', 'SingStar local apagado; enlazando a allkaraoke.party automáticamente.');
       });
@@ -173,6 +212,7 @@
           <div style="min-width:190px; flex:1;">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               <strong style="font-size:0.92rem;">${APP.esc(s.title)}</strong>
+              ${s.isCustom ? `<span class="badge badge-gold" style="font-size:0.66rem; padding:2px 7px;">⭐ Custom</span>` : ''}
               <span class="badge badge-muted" style="font-size:0.66rem; padding:2px 7px;">${APP.esc(langTag)}</span>
               ${s.isDuet ? `<span class="badge badge-magenta" style="font-size:0.66rem; padding:2px 7px;">👯 Dúo</span>` : ''}
             </div>
@@ -317,6 +357,224 @@
     renderDuelHistory();
     if (window.NYE_FX) window.NYE_FX.launchFireworksShow(4);
     APP.showToast('🏆', `¡${winner.name} gana el duelo SingStar (+30 pts) y ${loser.name} suma +15 pts!`);
+  }
+
+  /* =========================================================
+     PART 1B: USDB IMPORTER, CUSTOM .TXT LIBRARY & ALLKARAOKE SYNC
+     ========================================================= */
+  let customUltraStarSongs = [];
+  let usdbConfigured = false;
+  let usdbLangFilter = 'all';
+  let usdbResults = [];
+
+  function buildAllKaraokeSyncBookmarklet() {
+    const apiUrl = `${window.location.origin}/api/singstar/custom-songs/export`;
+    const code = `(async()=>{if(!/allkaraoke|localhost|127\\.0\\.0\\.1/i.test(location.hostname)){alert('Primero abre https://allkaraoke.party en el PC de la tele y pulsa este favorito allí.');return;}try{const r=await fetch(${JSON.stringify(apiUrl)});const d=await r.json();if(!d.ok||!Array.isArray(d.songs)||!d.songs.length){alert('Todavía no hay canciones custom guardadas en tu web de Nochevieja.');return;}const db=await new Promise((res,rej)=>{const q=indexedDB.open('songs_v2');q.onupgradeneeded=()=>{if(!q.result.objectStoreNames.contains('keyvaluepairs'))q.result.createObjectStore('keyvaluepairs');};q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});await new Promise((res,rej)=>{const tx=db.transaction('keyvaluepairs','readwrite');const st=tx.objectStore('keyvaluepairs');d.songs.forEach(s=>st.put(s,s.id));tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});alert('✅ ¡'+d.songs.length+' canciones sincronizadas con AllKaraoke! Se recargará la página para que aparezcan en el juego.');location.reload();}catch(e){alert('❌ Error sincronizando con tu web: '+(e&&e.message?e.message:e));}})();`;
+    return `javascript:${encodeURIComponent(code)}`;
+  }
+
+  function updateBookmarkletButton() {
+    const btn = document.getElementById('btn-allkaraoke-bookmarklet');
+    if (btn && IS_HTTP_SERVER) {
+      btn.setAttribute('href', buildAllKaraokeSyncBookmarklet());
+    }
+  }
+
+  function renderCustomUltraStarList() {
+    const listEl = document.getElementById('custom-ultrastar-list');
+    const countBadge = document.getElementById('custom-songs-count-badge');
+    const usdbBadge = document.getElementById('usdb-status-badge');
+
+    if (countBadge) {
+      countBadge.textContent = `${customUltraStarSongs.length} custom`;
+    }
+    if (usdbBadge) {
+      if (usdbConfigured) {
+        usdbBadge.className = 'badge badge-emerald';
+        usdbBadge.textContent = '🟢 USDB Conectado';
+      } else {
+        usdbBadge.className = 'badge badge-gold';
+        usdbBadge.textContent = '🔑 USDB sin credenciales';
+      }
+    }
+    if (!listEl) return;
+
+    if (!customUltraStarSongs.length) {
+      listEl.innerHTML = `
+        <div class="empty-state-box" style="padding:14px; font-size:0.82rem;">
+          🎵 Todavía no has añadido canciones custom. Busca en USDB o sube archivos <code>.txt</code> arriba.
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = customUltraStarSongs.map((s) => {
+      const singUrl = buildSingStarSongUrl(s.id);
+      const ytBadge = s.video
+        ? `<span class="badge badge-emerald" style="font-size:0.66rem; padding:2px 7px;">▶️ YT listo</span>`
+        : `<span class="badge badge-magenta" style="font-size:0.66rem; padding:2px 7px;">⚠️ Sin vídeo</span>`;
+      const srcTag = s.source === 'usdb' ? 'USDB' : s.source === 'repo' ? 'Repo' : '.txt';
+      return `
+        <div class="singstar-song-row">
+          <div style="min-width:180px; flex:1;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong style="font-size:0.9rem;">${APP.esc(s.title)}</strong>
+              <span class="badge badge-gold" style="font-size:0.66rem; padding:2px 7px;">⭐ ${APP.esc(srcTag)}</span>
+              ${ytBadge}
+              ${s.isDuet ? `<span class="badge badge-magenta" style="font-size:0.66rem; padding:2px 7px;">👯 Dúo</span>` : ''}
+            </div>
+            <div style="font-size:0.76rem; color:var(--text-secondary); margin-top:2px;">
+              ${APP.esc(s.artist)}${s.year ? ` • ${APP.esc(s.year)}` : ''}${s.addedBy ? ` • por ${APP.esc(s.addedBy)}` : ''}
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-cyan btn-xs" data-custom-copy-convert="${APP.esc(s.id)}" title="Copia el .txt listo y abre allkaraoke.party/convert">📋 Copiar + Convert</button>
+            <a class="btn btn-magenta btn-xs" href="${APP.esc(singUrl)}" target="_blank" rel="noopener" title="Abrir en SingStar (tras sincronizar con el favorito)">⚔️ Cantar</a>
+            <button type="button" class="btn btn-gold btn-xs" data-pick-duel-song="${APP.esc(s.id)}" data-pick-duel-title="${APP.esc(s.title)}" data-pick-duel-artist="${APP.esc(s.artist)}">🎯 Duelo</button>
+            <a class="btn btn-glass btn-xs" href="/api/singstar/custom-songs/download?id=${encodeURIComponent(s.id)}" download title="Descargar archivo .txt">💾 .txt</a>
+            <button type="button" class="btn btn-glass btn-xs" data-custom-delete="${APP.esc(s.id)}" title="Borrar canción custom">🗑️</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function fetchCustomUltraStarSongs() {
+    if (!IS_HTTP_SERVER) return;
+    try {
+      const resp = await fetch('/api/singstar/custom-songs');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      usdbConfigured = Boolean(data.usdbConfigured);
+      customUltraStarSongs = Array.isArray(data.songs) ? data.songs : [];
+      renderCustomUltraStarList();
+      updateBookmarkletButton();
+    } catch (_) {}
+  }
+
+  function renderUsdbResults(errorMsg = '') {
+    const box = document.getElementById('usdb-results-box');
+    if (!box) return;
+
+    if (errorMsg) {
+      box.innerHTML = `
+        <div class="empty-state-box" style="padding:12px; font-size:0.8rem; text-align:left;">
+          ⚠️ <strong>${APP.esc(errorMsg)}</strong>
+          ${!usdbConfigured ? `<div style="margin-top:6px; color:var(--text-secondary);">Crea una cuenta gratis en <a href="https://usdb.animux.de/" target="_blank" rel="noopener" style="color:var(--cyan-400);">usdb.animux.de</a> y pon <code>USDB_USER</code> y <code>USDB_PASSWORD</code> en Render → Environment. Mientras tanto puedes subir cualquier <code>.txt</code> a la derecha.</div>` : ''}
+        </div>
+      `;
+      return;
+    }
+
+    if (!usdbResults.length) {
+      box.innerHTML = `<div class="empty-state-box" style="padding:12px; font-size:0.8rem;">🔎 Sin resultados en USDB. Prueba con otro artista/título o descarga el <code>.txt</code> en <a href="https://ultrastar-es.org/es/canciones" target="_blank" rel="noopener" style="color:var(--cyan-400);">ultrastar-es.org</a> y súbelo a la derecha.</div>`;
+      return;
+    }
+
+    box.innerHTML = usdbResults.map((item) => {
+      const alreadyImported = customUltraStarSongs.some((c) => c.usdbId === item.songId);
+      return `
+        <div class="singstar-song-row">
+          <div style="min-width:160px; flex:1;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <strong style="font-size:0.86rem;">${APP.esc(item.title)}</strong>
+              ${item.language ? `<span class="badge badge-muted" style="font-size:0.64rem; padding:1px 6px;">${APP.esc(item.language)}</span>` : ''}
+              ${item.goldenNotes ? `<span class="badge badge-gold" style="font-size:0.64rem; padding:1px 6px;">⭐ Golden</span>` : ''}
+            </div>
+            <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:2px;">
+              ${APP.esc(item.artist)}${item.year ? ` • ${APP.esc(item.year)}` : ''}${item.views ? ` • ${item.views} vistas` : ''}
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="btn ${alreadyImported ? 'btn-glass' : 'btn-gold'} btn-xs" data-usdb-import-id="${APP.esc(item.songId)}">
+              ${alreadyImported ? '✅ Re-importar' : '➕ Importar'}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function searchUsdbCatalog(rawQuery) {
+    const q = String(rawQuery || '').trim();
+    const box = document.getElementById('usdb-results-box');
+    if (q.length < 2) {
+      APP.showToast('🔎', 'Escribe al menos 2 letras (ej. Extremoduro, La Raíz, Desakato...)');
+      return;
+    }
+    if (!IS_HTTP_SERVER) {
+      APP.showToast('⚠️', 'Abre la web desde el servidor para buscar en USDB.');
+      return;
+    }
+    if (box) {
+      box.innerHTML = `<div class="empty-state-box" style="padding:12px; font-size:0.8rem; color:var(--cyan-400);">⏳ Buscando "${APP.esc(q)}" en USDB (usdb.animux.de)...</div>`;
+    }
+    try {
+      const params = new URLSearchParams({ q, lang: usdbLangFilter, limit: '25' });
+      const resp = await fetch(`/api/singstar/usdb/search?${params.toString()}`);
+      const data = await resp.json();
+      usdbConfigured = Boolean(data.usdbConfigured);
+      renderCustomUltraStarList();
+      if (!resp.ok || !data.ok) {
+        usdbResults = [];
+        renderUsdbResults(data.error || 'No se pudo buscar en USDB');
+        return;
+      }
+      usdbResults = Array.isArray(data.results) ? data.results : [];
+      renderUsdbResults();
+    } catch (_) {
+      usdbResults = [];
+      renderUsdbResults('Error de conexión con el servidor al buscar en USDB.');
+    }
+  }
+
+  async function importSongFromUsdb(songId, btnEl) {
+    const user = APP.getActiveUser();
+    const addedBy = user ? user.name : 'Bisent';
+    const prevLabel = btnEl ? btnEl.textContent : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = '⏳ Importando...';
+    }
+    try {
+      const resp = await fetch('/api/singstar/usdb/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ songId, fixSpanish: true, addedBy })
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) {
+        APP.showToast('⚠️', data.error || 'Error importando desde USDB');
+        return;
+      }
+      await fetchCustomUltraStarSongs();
+      fetchSingStarSongs();
+      renderUsdbResults();
+      if (window.NYE_FX) window.NYE_FX.confettiPop();
+      APP.showToast('🎤', `¡"${data.song.artist} - ${data.song.title}" importada a tu biblioteca SingStar!`);
+    } catch (_) {
+      APP.showToast('⚠️', 'Error de red importando la canción desde USDB.');
+    } finally {
+      if (btnEl) {
+        btnEl.disabled = false;
+        btnEl.textContent = prevLabel || '✅ Re-importar';
+      }
+    }
+  }
+
+  async function saveCustomUltraStarTxt(txt, youtubeUrl, fixSpanish, source = 'txt') {
+    const user = APP.getActiveUser();
+    const addedBy = user ? user.name : 'Bisent';
+    const resp = await fetch('/api/singstar/custom-songs/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ txt, youtubeUrl, fixSpanish, source, addedBy })
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data.ok) {
+      throw new Error(data.error || 'Archivo .txt no válido');
+    }
+    return data.song;
   }
 
   /* =========================================================
@@ -904,6 +1162,189 @@
     const pingSsBtn = document.getElementById('btn-ping-singstar');
     if (pingSsBtn) pingSsBtn.addEventListener('click', () => checkSingStarStatus(true));
 
+    // USDB Search & Custom UltraStar .txt Importer events
+    document.querySelectorAll('[data-usdb-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        usdbLangFilter = btn.dataset.usdbLang || 'all';
+        document.querySelectorAll('[data-usdb-lang]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.usdbLang === usdbLangFilter);
+        });
+        const q = (document.getElementById('usdb-search-input')?.value || '').trim();
+        if (q.length >= 2) searchUsdbCatalog(q);
+      });
+    });
+
+    const usdbForm = document.getElementById('form-usdb-search');
+    if (usdbForm) {
+      usdbForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        searchUsdbCatalog(document.getElementById('usdb-search-input')?.value || '');
+      });
+    }
+
+    document.querySelectorAll('[data-usdb-quick]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const q = btn.dataset.usdbQuick || '';
+        const input = document.getElementById('usdb-search-input');
+        if (input) input.value = q;
+        searchUsdbCatalog(q);
+      });
+    });
+
+    const usdbResultsBox = document.getElementById('usdb-results-box');
+    if (usdbResultsBox) {
+      usdbResultsBox.addEventListener('click', (e) => {
+        const impBtn = e.target.closest('[data-usdb-import-id]');
+        if (impBtn) {
+          importSongFromUsdb(impBtn.dataset.usdbImportId, impBtn);
+        }
+      });
+    }
+
+    const ultraFilesInput = document.getElementById('input-ultrastar-files');
+    if (ultraFilesInput) {
+      ultraFilesInput.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
+        const statusEl = document.getElementById('ultrastar-upload-status');
+        const fixSpanish = document.getElementById('custom-ultrastar-fix-es')?.checked !== false;
+        let okCount = 0;
+        let failCount = 0;
+        if (statusEl) statusEl.textContent = `⏳ Importando ${files.length} archivo(s)...`;
+
+        for (const f of files) {
+          try {
+            const buf = await f.arrayBuffer();
+            let text = new TextDecoder('utf-8').decode(buf);
+            if (text.includes('\uFFFD')) {
+              text = new TextDecoder('windows-1252').decode(buf);
+            }
+            await saveCustomUltraStarTxt(text, '', fixSpanish, 'txt');
+            okCount++;
+          } catch (_) {
+            failCount++;
+          }
+        }
+        e.target.value = '';
+        await fetchCustomUltraStarSongs();
+        fetchSingStarSongs();
+        if (statusEl) {
+          statusEl.textContent = `✅ ${okCount} importada(s)${failCount ? ` • ⚠️ ${failCount} con error` : ''}`;
+        }
+        if (okCount > 0) {
+          if (window.NYE_FX) window.NYE_FX.confettiPop();
+          APP.showToast('🎤', `¡${okCount} canción(es) UltraStar guardada(s) en la biblioteca!`);
+        } else {
+          APP.showToast('⚠️', 'Ningún archivo tenía formato UltraStar .txt válido.');
+        }
+      });
+    }
+
+    const customUltraForm = document.getElementById('form-custom-ultrastar');
+    if (customUltraForm) {
+      customUltraForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const txtEl = document.getElementById('custom-ultrastar-txt');
+        const ytEl = document.getElementById('custom-ultrastar-yt');
+        const fixEl = document.getElementById('custom-ultrastar-fix-es');
+        const saveBtn = document.getElementById('btn-save-custom-ultrastar');
+        const rawTxt = (txtEl?.value || '').trim();
+        if (!rawTxt) {
+          APP.showToast('⚠️', 'Pega el contenido de un archivo .txt UltraStar o súbelo con el botón.');
+          return;
+        }
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = '⏳ Guardando...';
+        }
+        try {
+          const saved = await saveCustomUltraStarTxt(rawTxt, ytEl?.value || '', fixEl?.checked !== false, 'txt');
+          if (txtEl) txtEl.value = '';
+          if (ytEl) ytEl.value = '';
+          await fetchCustomUltraStarSongs();
+          fetchSingStarSongs();
+          if (window.NYE_FX) window.NYE_FX.confettiPop();
+          APP.showToast('🎤', `¡"${saved.artist} - ${saved.title}" guardada y lista para AllKaraoke!`);
+        } catch (err) {
+          APP.showToast('⚠️', err.message || 'No se pudo guardar el archivo .txt');
+        } finally {
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.textContent = '💾 Guardar .txt';
+          }
+        }
+      });
+    }
+
+    const customListEl = document.getElementById('custom-ultrastar-list');
+    if (customListEl) {
+      customListEl.addEventListener('click', async (e) => {
+        const pickBtn = e.target.closest('[data-pick-duel-song]');
+        if (pickBtn) {
+          selectedDuelSong = {
+            id: pickBtn.dataset.pickDuelSong,
+            title: pickBtn.dataset.pickDuelTitle,
+            artist: pickBtn.dataset.pickDuelArtist
+          };
+          updateDuelArenaDisplay();
+          renderSingStarSongs();
+          APP.showToast('🎯', `Canción cargada para el duelo: ${selectedDuelSong.title}`);
+          return;
+        }
+
+        const copyBtn = e.target.closest('[data-custom-copy-convert]');
+        if (copyBtn) {
+          const song = customUltraStarSongs.find((s) => s.id === copyBtn.dataset.customCopyConvert);
+          if (!song) return;
+          try {
+            await navigator.clipboard.writeText(song.txt);
+            APP.showToast('📋', `.txt de "${song.title}" copiado. Pégalo en allkaraoke.party/convert (ya lleva tildes y vídeo YT).`);
+          } catch (_) {
+            APP.showToast('ℹ️', 'Abriendo AllKaraoke Convert (usa 💾 .txt si tu navegador bloquea el portapapeles).');
+          }
+          window.open(`${getActiveSingStarBaseUrl()}/convert`, '_blank', 'noopener');
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-custom-delete]');
+        if (delBtn) {
+          const id = delBtn.dataset.customDelete;
+          try {
+            const resp = await fetch('/api/singstar/custom-songs/delete', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id })
+            });
+            if (resp.ok) {
+              await fetchCustomUltraStarSongs();
+              fetchSingStarSongs();
+              APP.showToast('🗑️', 'Canción custom eliminada de la biblioteca.');
+            }
+          } catch (_) {}
+        }
+      });
+    }
+
+    const bookmarkletLink = document.getElementById('btn-allkaraoke-bookmarklet');
+    if (bookmarkletLink) {
+      bookmarkletLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        APP.showToast('⭐', 'Arrastra este botón a tu barra de favoritos y púlsalo cuando estés dentro de allkaraoke.party');
+      });
+    }
+
+    const copyBookmarkletBtn = document.getElementById('btn-copy-bookmarklet');
+    if (copyBookmarkletBtn) {
+      copyBookmarkletBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(buildAllKaraokeSyncBookmarklet());
+          APP.showToast('📋', 'Código del favorito copiado: crea un marcador en Chrome/Edge y pégalo como URL.');
+        } catch (_) {
+          APP.showToast('⚠️', 'No se pudo copiar al portapapeles.');
+        }
+      });
+    }
+
     const saveSsBtn = document.getElementById('btn-save-singstar-url');
     if (saveSsBtn) {
       saveSsBtn.addEventListener('click', () => {
@@ -1206,5 +1647,7 @@
   renderDuelHistory();
   checkSingStarStatus(false);
   fetchSingStarSongs();
+  fetchCustomUltraStarSongs();
+  updateBookmarkletButton();
   connectMusicPartyStream();
 })();

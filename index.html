@@ -30,7 +30,7 @@
         <nav class="nav-links" aria-label="Secciones principales">
           <a href="#inicio" class="nav-link active" data-nav-view="inicio">🏠 Inicio</a>
           <a href="#cronograma" class="nav-link" data-nav-view="cronograma">🗓️ Planning</a>
-          <a href="#invitados" class="nav-link" data-nav-view="invitados">👑 Los 10</a>
+          <a href="#invitados" class="nav-link" data-nav-view="invitados">👑 Los 8</a>
           <a href="#tragos" class="nav-link" data-nav-view="tragos">🍻 Tragos</a>
           <a href="#cocteles" class="nav-link" data-nav-view="cocteles">🍸 Cócteles</a>
           <a href="#actividades" class="nav-link" data-nav-view="actividades">⚔️ Karaoke</a>
@@ -128,7 +128,7 @@
                 <span class="home-tile-icon">👑</span>
               </div>
               <div class="home-tile-title">Participantes</div>
-              <div class="home-tile-sub">Fichas de los 10, stats y pases dorados</div>
+              <div class="home-tile-sub">Fichas de los 8, stats y pases dorados</div>
             </button>
 
             <button type="button" class="home-tile tile-accent-cyan" data-nav-view="cocteles">
@@ -247,23 +247,23 @@
       </section>
 
       <!-- =====================================================
-           VIEW 2: EL ESCUADRÓN VIP (LOS 10 INVITADOS)
+           VIEW 2: EL ESCUADRÓN VIP (LOS 8 INVITADOS)
            ===================================================== -->
       <section id="invitados" class="app-view section">
         <div class="container">
           <div class="view-back-bar">
             <button type="button" class="btn btn-glass btn-xs" data-nav-view="inicio">← Inicio</button>
-            <span class="view-crumb">👑 Los 10 VIP</span>
+            <span class="view-crumb">👑 Los 8 VIP</span>
           </div>
           <div class="section-header">
             <div>
               <span class="section-kicker">Cartel Oficial • Aforo Limitado</span>
-              <h2 class="section-title">👑 El Escuadrón VIP (Los 10)</h2>
+              <h2 class="section-title">👑 El Escuadrón VIP (Los 8)</h2>
               <p class="section-desc">
                 Fichas 100% rigurosas de cada asistente (especialmente la de Bisent), sus puntos acumulados, tragos pendientes, pase VIP dorado y guiños secretos.
               </p>
             </div>
-            <div class="badge badge-emerald" id="rsvp-summary-badge">✅ 10 / 10 Confirmados</div>
+            <div class="badge badge-emerald" id="rsvp-summary-badge">✅ 8 / 8 Confirmados</div>
           </div>
 
           <div class="squad-grid" id="squad-grid"></div>
@@ -412,10 +412,11 @@
                 </span>
               </div>
               <div class="karaoke-server-actions">
-                <a class="btn btn-magenta btn-xs" id="btn-open-singstar-game" href="http://localhost:3000/game" target="_blank" rel="noopener">⚔️ Abrir SingStar</a>
-                <a class="btn btn-cyan btn-xs" id="btn-open-singstar-mic" href="http://localhost:3000/remote-mic" target="_blank" rel="noopener">📱 Móvil como Micro</a>
-                <a class="btn btn-glass btn-xs" id="btn-open-singstar-setup" href="http://localhost:3000/quick-setup" target="_blank" rel="noopener">⚙️ Micros</a>
-                <button type="button" class="btn btn-glass btn-xs" id="btn-ping-singstar" title="Comprobar servidor AllKaraoke local">🔄</button>
+                <a class="btn btn-magenta btn-xs" id="btn-open-singstar-game" href="https://allkaraoke.party/game" target="_blank" rel="noopener">⚔️ Abrir SingStar</a>
+                <a class="btn btn-cyan btn-xs" id="btn-open-singstar-mic" href="https://allkaraoke.party/remote-mic" target="_blank" rel="noopener">📱 Móvil como Micro</a>
+                <a class="btn btn-gold btn-xs" id="btn-open-singstar-convert" href="https://allkaraoke.party/convert" target="_blank" rel="noopener" title="Añadir canciones UltraStar .txt a AllKaraoke">➕ Añadir .txt</a>
+                <a class="btn btn-glass btn-xs" id="btn-open-singstar-setup" href="https://allkaraoke.party/quick-setup" target="_blank" rel="noopener">⚙️ Micros</a>
+                <button type="button" class="btn btn-glass btn-xs" id="btn-ping-singstar" title="Comprobar servidor AllKaraoke">🔄</button>
               </div>
             </div>
 
@@ -446,9 +447,9 @@
                 </div>
 
                 <div class="ai-singstar-tip">
-                  <span>🤖</span>
+                  <span>📥</span>
                   <div>
-                    <strong>¿No está una canción en las 8.374 de SingStar?</strong> Puedes cantarla al instante en la pestaña <b>🎤 Karaoke Libre (YouTube)</b> o convertir cualquier vídeo de YouTube a formato SingStar automáticamente con la IA open-source <code>UltraSinger</code> (Whisper + Demucs).
+                    <strong>¿Falta La Raíz, Desakato, Extremoduro o Sons of Aguirre?</strong> Usa el panel de abajo <b>📥 Ampliar Catálogo SingStar (USDB &amp; .txt)</b> para buscar en <code>usdb.animux.de</code> o subir <code>.txt</code> de <code>ultrastar-es.org</code> y mandarlos a <b>allkaraoke.party</b> en 1 clic.
                   </div>
                 </div>
               </div>
@@ -482,7 +483,7 @@
                     </div>
                     <div id="duel-song-artist" style="font-size:0.82rem; color:var(--text-secondary); margin-top:2px;"></div>
                     <div style="display:flex; gap:8px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
-                      <a class="btn btn-gold btn-sm" id="btn-launch-duel-singstar" href="http://localhost:3000/game" target="_blank" rel="noopener">⚔️ ¡Lanzar Duelo en SingStar!</a>
+                      <a class="btn btn-gold btn-sm" id="btn-launch-duel-singstar" href="https://allkaraoke.party/game" target="_blank" rel="noopener">⚔️ ¡Lanzar Duelo en SingStar!</a>
                     </div>
                   </div>
 
@@ -506,6 +507,101 @@
                 </div>
               </div>
             </div>
+
+            <!-- USDB & ULTRASTAR .TXT IMPORTER + ALLKARAOKE SYNC -->
+            <div class="panel-card usdb-importer-card" style="margin-top:18px;">
+              <div class="panel-title">
+                <span>📥 Ampliar Catálogo SingStar (USDB &amp; UltraStar .txt)</span>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                  <span class="badge badge-muted" id="usdb-status-badge">⏳ USDB...</span>
+                  <span class="badge badge-gold" id="custom-songs-count-badge">0 custom</span>
+                </div>
+              </div>
+
+              <div class="usdb-sync-banner">
+                <div style="flex:1; min-width:220px;">
+                  <strong style="font-size:0.86rem; color:var(--gold-300);">⚡ Cómo pasar TODAS tus canciones custom a allkaraoke.party (en el PC de la tele)</strong>
+                  <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:4px; line-height:1.45;">
+                    1) Arrastra el botón dorado <b>⚡ Sync AllKaraoke</b> a tu barra de favoritos (solo una vez).
+                    2) Abre <a href="https://allkaraoke.party/game" target="_blank" rel="noopener" style="color:var(--cyan-400);">allkaraoke.party</a> en el PC de la tele y pulsa ese favorito: meterá todas las canciones guardadas de golpe con barras de afinación y móviles-micro.
+                    <span style="color:var(--text-muted);">(Plan B: en cada canción también tienes <b>📋 Copiar + Convert</b> para pegarla en el importador oficial).</span>
+                  </p>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <a class="btn btn-gold btn-sm usdb-bookmarklet-btn" id="btn-allkaraoke-bookmarklet" href="#" title="Arrastra este botón a tu barra de favoritos y púlsalo cuando estés dentro de allkaraoke.party">⚡ Sync AllKaraoke</a>
+                  <button type="button" class="btn btn-glass btn-xs" id="btn-copy-bookmarklet" title="Copiar código del favorito por si quieres crearlo a mano">📋 Copiar código</button>
+                </div>
+              </div>
+
+              <div class="usdb-split-grid">
+                <!-- Left: Search USDB (usdb.animux.de) -->
+                <div class="usdb-subpanel">
+                  <div class="usdb-subpanel-head">
+                    <strong>🔎 Buscar e Importar desde USDB (<code>usdb.animux.de</code>)</strong>
+                    <div style="display:flex; gap:4px;">
+                      <button type="button" class="filter-pill active" data-usdb-lang="all">🌍 Todos</button>
+                      <button type="button" class="filter-pill" data-usdb-lang="Spanish">🇪🇸 Español</button>
+                    </div>
+                  </div>
+                  <form id="form-usdb-search" class="karaoke-search-row" style="margin-top:8px;">
+                    <input class="input" id="usdb-search-input" type="search" placeholder="Ej: Extremoduro, La Raíz, Desakato, Sons of Aguirre, Marea..." autocomplete="off" />
+                    <button type="submit" class="btn btn-cyan btn-sm" id="btn-usdb-search">🔎 Buscar</button>
+                  </form>
+                  <div class="ai-dj-chips" style="margin-top:8px;">
+                    <button type="button" class="ai-chip-btn" data-usdb-quick="Extremoduro">🎸 Extremoduro</button>
+                    <button type="button" class="ai-chip-btn" data-usdb-quick="La Raíz">✊ La Raíz</button>
+                    <button type="button" class="ai-chip-btn" data-usdb-quick="Desakato">🔥 Desakato</button>
+                    <button type="button" class="ai-chip-btn" data-usdb-quick="Sons of Aguirre">🎤 Sons of Aguirre</button>
+                    <button type="button" class="ai-chip-btn" data-usdb-quick="Marea">⚡ Marea</button>
+                    <button type="button" class="ai-chip-btn" data-usdb-quick="Estopa">💃 Estopa</button>
+                  </div>
+                  <div id="usdb-results-box" class="usdb-results-box" style="margin-top:10px;">
+                    <div class="empty-state-box" style="padding:14px; font-size:0.8rem;">
+                      🔎 Busca cualquier grupo o canción en USDB para descargar su <code>.txt</code> con notas y videoclip de YouTube automáticamente.
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right: Upload or Paste .txt (ultrastar-es.org / local files) -->
+                <div class="usdb-subpanel">
+                  <div class="usdb-subpanel-head">
+                    <strong>📄 Subir o Pegar <code>.txt</code> (de <code>ultrastar-es.org</code> u otros)</strong>
+                    <a class="btn btn-glass btn-xs" href="https://ultrastar-es.org/es/canciones" target="_blank" rel="noopener">🌐 ultrastar-es.org</a>
+                  </div>
+                  <form id="form-custom-ultrastar" class="form-grid" style="margin-top:8px; gap:10px;">
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                      <label class="btn btn-magenta btn-xs" style="cursor:pointer;">
+                        📂 Subir archivo(s) .txt
+                        <input type="file" id="input-ultrastar-files" accept=".txt,text/plain" multiple style="display:none;" />
+                      </label>
+                      <span style="font-size:0.74rem; color:var(--text-muted);" id="ultrastar-upload-status">Puedes subir varios .txt a la vez o pegarlo abajo</span>
+                    </div>
+                    <textarea class="textarea" id="custom-ultrastar-txt" rows="4" placeholder="#TITLE:So Payaso&#10;#ARTIST:Extremoduro&#10;#BPM:260&#10;#GAP:12340&#10;: 0 2 5 ..."></textarea>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                      <input class="input" id="custom-ultrastar-yt" type="text" placeholder="URL o ID de YouTube (opcional: si lo dejas vacío lo busca solo)" style="flex:1; min-width:200px;" />
+                      <label class="ai-shuffle-label" style="white-space:nowrap;">
+                        <input type="checkbox" id="custom-ultrastar-fix-es" checked />
+                        <span>🇪🇸 Arreglar tildes/ñ</span>
+                      </label>
+                      <button type="submit" class="btn btn-gold btn-sm" id="btn-save-custom-ultrastar">💾 Guardar .txt</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+
+              <!-- Saved Custom Songs Library -->
+              <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border-subtle);">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                  <strong style="font-size:0.9rem;">⭐ Biblioteca Custom de la Fiesta (listas para AllKaraoke)</strong>
+                  <span style="font-size:0.76rem; color:var(--text-muted);">También aparecen automáticamente en el buscador de arriba</span>
+                </div>
+                <div class="singstar-songs-list" id="custom-ultrastar-list" style="max-height:300px;">
+                  <div class="empty-state-box" style="padding:14px; font-size:0.82rem;">
+                    🎵 Todavía no has añadido canciones custom. Busca en USDB o sube archivos <code>.txt</code> arriba.
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- TAB 2: KARAOKE LIBRE YOUTUBE (PiKaraoke, SIN Vol. 1 / Vol. 2) -->
@@ -513,17 +609,18 @@
             <div class="karaoke-server-bar">
               <div class="karaoke-server-info">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                  <strong style="font-family:var(--font-display); font-size:0.98rem;">🎤 Karaoke Libre YouTube (PiKaraoke Local)</strong>
-                  <span class="badge badge-muted" id="karaoke-server-status">⏳ Comprobando...</span>
+                  <strong style="font-family:var(--font-display); font-size:0.98rem;">🎤 Karaoke Libre YouTube</strong>
+                  <span class="badge badge-cyan" id="karaoke-server-status">🌐 Modo Web (YouTube)</span>
                 </div>
                 <span style="font-size:0.8rem; color:var(--text-secondary);" id="karaoke-server-hint">
-                  Cualquier canción de YouTube en formato karaoke proyectada en la TV con QR para añadir desde el móvil.
+                  Busca cualquier canción (La Raíz, Extremoduro, Desakato, Sons of Aguirre...) y cántala directamente en <strong>YouTube Karaoke</strong> desde cualquier móvil o TV.
                 </span>
               </div>
               <div class="karaoke-server-actions">
-                <a class="btn btn-gold btn-xs" id="btn-open-karaoke-tv" href="http://localhost:5555/splash" target="_blank" rel="noopener">📺 Pantalla TV</a>
-                <a class="btn btn-cyan btn-xs" id="btn-open-karaoke-remote" href="http://localhost:5555" target="_blank" rel="noopener">📱 Mando Karaoke</a>
-                <button type="button" class="btn btn-glass btn-xs" id="btn-ping-karaoke" title="Comprobar conexión con PiKaraoke">🔄 Comprobar</button>
+                <a class="btn btn-youtube btn-xs" id="btn-open-karaoke-yt-web" href="https://www.youtube.com/results?search_query=karaoke+espanol" target="_blank" rel="noopener">▶️ YouTube Karaoke</a>
+                <a class="btn btn-gold btn-xs" id="btn-open-karaoke-tv" href="https://www.youtube.com/results?search_query=karaoke+espanol" target="_blank" rel="noopener" style="display:none;">📺 Pantalla TV (Local)</a>
+                <a class="btn btn-cyan btn-xs" id="btn-open-karaoke-remote" href="https://www.youtube.com/results?search_query=karaoke+espanol" target="_blank" rel="noopener" style="display:none;">📱 Mando PiKaraoke</a>
+                <button type="button" class="btn btn-glass btn-xs" id="btn-ping-karaoke" title="Comprobar conexión con PiKaraoke local">🔄 Comprobar</button>
               </div>
             </div>
 
@@ -831,7 +928,7 @@
                 <span class="badge badge-muted" id="drive-sync-status">💾 Guardado local (Drive sin vincular)</span>
               </div>
               <span style="font-size:0.8rem; color:var(--text-secondary);" id="drive-sync-hint">
-                Todas las fotos se guardan a calidad original en <code>fotos-nochevieja/</code> y, al conectar tu carpeta de Drive, se suben solas a la nube para los 10.
+                Todas las fotos se guardan a calidad original en <code>fotos-nochevieja/</code> y, al conectar tu carpeta de Drive, se suben solas a la nube para los 8.
               </span>
             </div>
             <div class="karaoke-server-actions">
@@ -943,7 +1040,7 @@
         <p class="gold-text" style="font-family:var(--font-display); font-weight:800; font-size:0.95rem; margin-bottom:4px;">
           NOCHEVIEJA 2026 → 2027 • GALA PRIVADA
         </p>
-        <p>Diseñado por <b>Bisent Sargues</b> para los 10 de siempre.</p>
+        <p>Diseñado por <b>Bisent Sargues</b> para los 8 de siempre.</p>
       </div>
     </footer>
 
@@ -981,7 +1078,7 @@
   <div class="modal-backdrop" id="modal-user-picker">
     <div class="modal-box" role="dialog" aria-modal="true" style="max-width:620px;">
       <div class="modal-head">
-        <h3 class="modal-title">👋 ¿Quién eres de los 10?</h3>
+        <h3 class="modal-title">👋 ¿Quién eres de los 8?</h3>
         <button class="modal-close" data-close-modal="modal-user-picker" id="btn-close-user-picker">&times;</button>
       </div>
       <p style="font-size:0.88rem; color:var(--text-secondary);">
@@ -1203,29 +1300,6 @@
     </div>
   </div>
 
-  <!-- 5. UNLOCK KEKA'S HUSBAND MODAL -->
-  <div class="modal-backdrop" id="modal-unlock-husband">
-    <div class="modal-box" role="dialog" aria-modal="true">
-      <div class="modal-head">
-        <h3 class="modal-title">🔓 Desbloquear a "Keka's Husband"</h3>
-        <button class="modal-close" data-close-modal="modal-unlock-husband">&times;</button>
-      </div>
-      <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:14px;">
-        ¡Momento histórico! Si por fin habéis descubierto cómo se llama el novio de La China Keka, escríbelo abajo para desbloquear oficialmente su personaje en toda la app.
-      </p>
-      <form id="form-unlock-husband" class="form-grid">
-        <div class="field">
-          <label for="husband-real-name">Nombre real (o nuevo apodo oficial)</label>
-          <input class="input" id="husband-real-name" type="text" placeholder="Ej: Carlos (alias Keka's Husband)" required />
-        </div>
-        <div style="display:flex; gap:10px;">
-          <button class="btn btn-gold" type="submit" style="flex:1;">🎉 ¡Desbloquear Personaje!</button>
-          <button class="btn btn-glass btn-sm" type="button" id="btn-relock-husband">🔒 Volver a ocultar</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- 6. CAMPANADAS SIMULATOR MODAL -->
   <div class="modal-backdrop" id="modal-campanadas">
     <div class="modal-box" role="dialog" aria-modal="true">
@@ -1311,7 +1385,7 @@
         Esto dejará la fiesta lista para empezar desde <strong>cero</strong> (sin datos de prueba):
       </p>
       <ul class="reset-checklist">
-        <li>✅ <span>Se mantienen los <strong>10 usuarios</strong>, el cronograma, la tienda de tragos y la ruleta.</span></li>
+        <li>✅ <span>Se mantienen los <strong>8 usuarios</strong>, el cronograma, la tienda de tragos y la ruleta.</span></li>
         <li>🧹 <span>Todos los <strong>puntos y contadores</strong> pasan a <b>0</b>.</span></li>
         <li>🍸 <span>Todos los <strong>cócteles</strong> quedan en <i>"Rellena aquí tu cóctel"</i> con <b>0 votos</b> y sin ganadores.</span></li>
         <li>🎤 <span>Se vacían la <strong>cola de canciones</strong>, los <strong>comentarios</strong>, los <strong>tragos pendientes</strong> y las <strong>victorias de juegos</strong>.</span></li>
@@ -1336,7 +1410,7 @@
 
       <form id="form-drive-config" class="form-grid">
         <div class="field">
-          <label for="drive-folder-url-input">1️⃣ Enlace de la carpeta compartida de Google Drive (para que entren los 10)</label>
+          <label for="drive-folder-url-input">1️⃣ Enlace de la carpeta compartida de Google Drive (para que entren los 8)</label>
           <input class="input" id="drive-folder-url-input" type="url" placeholder="https://drive.google.com/drive/folders/..." />
         </div>
 
@@ -1351,7 +1425,7 @@
             <button type="button" class="btn btn-cyan btn-xs" id="btn-copy-apps-script">📋 Copiar código Apps Script</button>
           </div>
           <ol style="padding-left:18px; font-size:0.78rem; color:var(--text-secondary); display:flex; flex-direction:column; gap:4px;">
-            <li>Crea una carpeta en Google Drive, compártela con los 10 y pega su enlace arriba.</li>
+            <li>Crea una carpeta en Google Drive, compártela con los 8 y pega su enlace arriba.</li>
             <li>Abre <a href="https://script.google.com" target="_blank" rel="noopener" style="color:var(--cyan-400);">script.google.com</a> → <b>Nuevo proyecto</b> → pega el código copiado (también está en <code>DRIVE_APPS_SCRIPT.gs</code>) y pon el ID de tu carpeta.</li>
             <li>Pulsa <b>Implementar → Nueva implementación → Aplicación web</b> (Ejecutar como: <b>Yo</b>, Acceso: <b>Cualquier usuario</b>).</li>
             <li>Copia la URL que termina en <code>/exec</code> y pégala en el campo 2️⃣ arriba.</li>

@@ -8,6 +8,7 @@ fotos-nochevieja/
 party-app-state.json
 party-music-state.json
 party-photos-state.json
+party-custom-songs.json
 .env
 
 # Entornos y temporales

@@ -6,8 +6,26 @@
   const STORAGE_KEY = 'nye_2026_operacion_paella_v4';
   const LEGACY_KEYS = ['nye_2026_operacion_paella_v3', 'nye_2026_operacion_paella_v2'];
   const USER_CACHE_KEY = 'nye_2026_current_user_v2';
+  const REMOVED_GUEST_IDS = new Set(['keka', 'husband']);
   const IS_HTTP_SERVER = window.location.protocol === 'http:' || window.location.protocol === 'https:';
   const CLIENT_ID = 'cli-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+
+  function isLocalOrLanHost(host) {
+    const h = String(host || '').toLowerCase();
+    if (!h || h === 'localhost' || h === '127.0.0.1' || h === '::1') return true;
+    if (/^192\.168\.\d+\.\d+$/.test(h)) return true;
+    if (/^10\.\d+\.\d+\.\d+$/.test(h)) return true;
+    if (/^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(h)) return true;
+    return false;
+  }
+
+  function isLoopbackUrl(url) {
+    return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/i.test(String(url || '').trim());
+  }
+
+  function isRemotePublicDeployment() {
+    return IS_HTTP_SERVER && !isLocalOrLanHost(window.location.hostname);
+  }
 
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -35,6 +53,49 @@
     }
     if (!Array.isArray(parsed.duelHistory)) parsed.duelHistory = [];
     if (typeof parsed.isBlankMode !== 'boolean') parsed.isBlankMode = false;
+
+    // Remove Keka & Keka's Husband from any cached/imported state
+    parsed.guests = parsed.guests.filter((g) => !REMOVED_GUEST_IDS.has(g && g.id));
+    if (Array.isArray(parsed.cocktails)) {
+      parsed.cocktails = parsed.cocktails.filter((c) => !REMOVED_GUEST_IDS.has(c && c.guestId));
+    }
+    if (Array.isArray(parsed.pendingDrinks)) {
+      parsed.pendingDrinks = parsed.pendingDrinks.filter(
+        (d) => !REMOVED_GUEST_IDS.has(d && d.toGuestId) && !REMOVED_GUEST_IDS.has(d && d.fromGuestId)
+      );
+    }
+    if (Array.isArray(parsed.karaoke)) {
+      parsed.karaoke.forEach((k) => {
+        if (!k || typeof k.singer !== 'string') return;
+        if (/keka|husband/i.test(k.singer)) {
+          k.singer = k.singer
+            .replace(/Lucía Fagoaga\s*&\s*La China Keka/i, 'Lucía Fagoaga & Esther')
+            .replace(/Cristian\s*&\s*Keka's Husband/i, 'Cristian & Josito')
+            .replace(/La China Keka|Keka's Husband/gi, 'Todos');
+        }
+        if (/Los 10 a coro/i.test(k.singer)) k.singer = 'Los 8 a coro';
+      });
+    }
+    if (Array.isArray(parsed.karaokeTwists)) {
+      parsed.karaokeTwists = parsed.karaokeTwists.map((t) =>
+        typeof t === 'string' && /keka|husband/i.test(t)
+          ? '🥚 Dedicándosela a la calva brillante de Marcos'
+          : t
+      );
+    }
+    if (Array.isArray(parsed.rouletteChallenges)) {
+      parsed.rouletteChallenges = parsed.rouletteChallenges.map((t) =>
+        typeof t === 'string' && /keka|husband/i.test(t)
+          ? '🥘 Tributo a Koki: imita al chef removiendo la paella 10s o bebes tú'
+          : t
+      );
+    }
+    if (Array.isArray(parsed.schedule)) {
+      parsed.schedule.forEach((p) => {
+        if (p && p.host === 'Los 10 Bartenders') p.host = 'Los 8 Bartenders';
+      });
+    }
+    delete parsed.husbandUnlocked;
 
     // Rename Vicen -> Bisent in cached profiles automatically
     parsed.guests.forEach((g) => {
@@ -83,7 +144,12 @@
 
   function loadCurrentUserId() {
     try {
-      return localStorage.getItem(USER_CACHE_KEY) || null;
+      const saved = localStorage.getItem(USER_CACHE_KEY) || null;
+      if (saved && REMOVED_GUEST_IDS.has(saved)) {
+        localStorage.removeItem(USER_CACHE_KEY);
+        return null;
+      }
+      return saved;
     } catch (_) {
       return null;
     }
@@ -106,15 +172,24 @@
   let selectedDrinkId = state.drinkShop[0].id;
   let activeVipGuestId = currentUserId || 'vicen';
   let lastKaraokeSpin = null;
+  let karaokeLocalOnline = false;
 
   function getKaraokeBaseUrl() {
-    const raw = (state.karaokeServerUrl || 'http://localhost:5555').trim();
-    return raw.replace(/\/+$/, '') || 'http://localhost:5555';
+    const raw = (state.karaokeServerUrl || 'http://localhost:5555').trim().replace(/\/+$/, '') || 'http://localhost:5555';
+    // If opened from another phone on the same Wi-Fi (LAN IP), rewrite localhost -> LAN host
+    if (IS_HTTP_SERVER && isLocalOrLanHost(window.location.hostname) && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' && isLoopbackUrl(raw)) {
+      return raw.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)/i, `$1${window.location.hostname}`);
+    }
+    return raw;
   }
 
   function buildLocalKaraokeUrl(song, artist) {
     const term = `${song || ''} ${artist && artist !== 'Temazo Libre' ? artist : ''}`.trim();
     return `${getKaraokeBaseUrl()}/search?search_string=${encodeURIComponent(term)}`;
+  }
+
+  function buildActiveKaraokeUrl(song, artist) {
+    return karaokeLocalOnline ? buildLocalKaraokeUrl(song, artist) : buildYouTubeKaraokeUrl(song, artist);
   }
 
   function buildYouTubeKaraokeUrl(song, artist) {
@@ -216,6 +291,10 @@
     if (!normalized) return;
 
     state = normalized;
+    if (currentUserId && !state.guests.some((g) => g.id === currentUserId)) {
+      currentUserId = null;
+      try { localStorage.removeItem(USER_CACHE_KEY); } catch (_) {}
+    }
     saveState(true);
     renderAll();
 
@@ -303,8 +382,6 @@
 
   function getShortName(fullName) {
     if (!fullName) return '';
-    if (fullName === 'La China Keka') return 'Keka';
-    if (fullName === "Keka's Husband") return "Keka's H.";
     return fullName.split(' ')[0];
   }
 
@@ -688,11 +765,9 @@
         ? 'special-vicen'
         : g.special === 'koki'
           ? 'special-koki'
-          : g.special === 'mystery' && !state.husbandUnlocked
-            ? 'special-mystery'
-            : g.special === 'josito'
-              ? 'special-josito'
-              : '';
+          : g.special === 'josito'
+            ? 'special-josito'
+            : '';
 
       const rsvpCls = g.rsvp === 'confirmed' ? 'confirmed' : 'maybe';
       const rsvpText = g.rsvp === 'confirmed' ? '✅ Confirmado' : '🤔 En duda';
@@ -707,12 +782,6 @@
         extraButton = `
           <button type="button" class="btn btn-gold btn-xs" data-applaud-vicen="true" style="width:100%;">
             👏 Aplaudir al Puto Amo (${state.vicenOvations} ovaciones)
-          </button>
-        `;
-      } else if (g.id === 'husband') {
-        extraButton = `
-          <button type="button" class="btn btn-magenta btn-xs" data-open-unlock="true" style="width:100%;">
-            ${state.husbandUnlocked ? '✏️ Editar Nombre Real' : '🔓 ¡Desbloquear Nombre Real!'}
           </button>
         `;
       } else if (g.id === 'josito') {
@@ -1098,10 +1167,20 @@
     const base = getKaraokeBaseUrl();
     const tvLink = document.getElementById('btn-open-karaoke-tv');
     const remoteLink = document.getElementById('btn-open-karaoke-remote');
+    const ytWebLink = document.getElementById('btn-open-karaoke-yt-web');
     const settingsInput = document.getElementById('settings-karaoke-url');
-    if (tvLink) tvLink.href = `${base}/splash`;
-    if (remoteLink) remoteLink.href = base;
-    if (settingsInput) settingsInput.value = base;
+    if (tvLink) {
+      tvLink.href = karaokeLocalOnline ? `${base}/splash` : 'https://www.youtube.com/results?search_query=karaoke+espanol';
+      tvLink.style.display = karaokeLocalOnline ? 'inline-flex' : 'none';
+    }
+    if (remoteLink) {
+      remoteLink.href = karaokeLocalOnline ? base : 'https://www.youtube.com/results?search_query=karaoke+espanol';
+      remoteLink.style.display = karaokeLocalOnline ? 'inline-flex' : 'none';
+    }
+    if (ytWebLink) {
+      ytWebLink.style.display = karaokeLocalOnline ? 'none' : 'inline-flex';
+    }
+    if (settingsInput) settingsInput.value = (state.karaokeServerUrl || 'http://localhost:5555').trim();
   }
 
   function checkKaraokeServerStatus(showToastOnResult = false) {
@@ -1112,13 +1191,28 @@
 
     const base = getKaraokeBaseUrl();
     const shortHost = base.replace(/^https?:\/\//, '');
+
+    // On public cloud deployments (Render/HTTPS), localhost:5555 does not exist on guests' phones -> use YouTube Karaoke directly
+    if (isRemotePublicDeployment() && isLoopbackUrl(base)) {
+      karaokeLocalOnline = false;
+      renderKaraokeServerBar();
+      renderKaraoke();
+      statusEl.className = 'badge badge-cyan';
+      statusEl.textContent = '🌐 Modo Web (YouTube Karaoke)';
+      if (hintEl) {
+        hintEl.innerHTML = 'Estás en la web online (PiKaraoke solo corre en tu PC local). Al clicar cualquier canción o <strong>🎤 Cantar YT</strong> se abre directa en <strong>YouTube Karaoke</strong> desde cualquier móvil o TV.';
+      }
+      if (showToastOnResult) showToast('🌐', 'En la web online se usa YouTube Karaoke directamente (sin localhost).');
+      return;
+    }
+
     statusEl.className = 'badge badge-muted';
     statusEl.textContent = '⏳ Comprobando...';
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timeoutId = setTimeout(() => {
       if (controller) controller.abort();
-    }, 5000);
+    }, 3500);
 
     fetch(`${base}/`, {
       mode: 'no-cors',
@@ -1127,8 +1221,11 @@
     })
       .then(() => {
         clearTimeout(timeoutId);
+        karaokeLocalOnline = true;
+        renderKaraokeServerBar();
+        renderKaraoke();
         statusEl.className = 'badge badge-emerald';
-        statusEl.textContent = `🟢 Activo (${shortHost})`;
+        statusEl.textContent = `🟢 PiKaraoke Activo (${shortHost})`;
         if (hintEl) {
           hintEl.innerHTML = 'Servidor PiKaraoke conectado. Al clicar <strong>🎤 Karaoke</strong> en cualquier canción se abrirá lista para cantar y proyectar en la TV.';
         }
@@ -1136,12 +1233,15 @@
       })
       .catch(() => {
         clearTimeout(timeoutId);
-        statusEl.className = 'badge badge-magenta';
-        statusEl.textContent = '🔴 Apagado';
+        karaokeLocalOnline = false;
+        renderKaraokeServerBar();
+        renderKaraoke();
+        statusEl.className = 'badge badge-cyan';
+        statusEl.textContent = '🌐 Modo Web (YouTube Karaoke)';
         if (hintEl) {
-          hintEl.innerHTML = 'Ejecuta <code>INICIAR_KARAOKE.bat</code> en la carpeta del proyecto para activar PiKaraoke local (mientras tanto, los botones de <strong>YouTube</strong> y <strong>Spotify</strong> siguen funcionando siempre).';
+          hintEl.innerHTML = 'PiKaraoke local apagado: los botones abren <strong>YouTube Karaoke</strong> automáticamente (o ejecuta <code>INICIAR_KARAOKE.bat</code> en el PC de la fiesta para usar PiKaraoke local).';
         }
-        if (showToastOnResult) showToast('🔴', `No se detecta PiKaraoke en ${shortHost}. Abre INICIAR_KARAOKE.bat.`);
+        if (showToastOnResult) showToast('🌐', 'PiKaraoke local apagado; usando YouTube Karaoke automáticamente.');
       });
   }
 
@@ -1324,7 +1424,7 @@
 
     if (apiSearchResults.length) {
       html += apiSearchResults.map((m) => {
-        const localUrl = buildLocalKaraokeUrl(m.song, m.artist);
+        const primaryUrl = buildActiveKaraokeUrl(m.song, m.artist);
         const ytUrl = buildYouTubeKaraokeUrl(m.song, m.artist);
         const spUrl = m.spotifyUrl || buildSpotifySearchUrl(m.song, m.artist);
         const isPlaying = Boolean(m.previewUrl && currentPreviewUrl === m.previewUrl);
@@ -1336,7 +1436,7 @@
                 ? `<img class="api-track-art" src="${esc(m.artwork)}" alt="${esc(m.song)}" loading="lazy" />`
                 : `<div class="api-track-art-placeholder">🎵</div>`}
               <div style="min-width:0; flex:1;">
-                <a class="api-track-title" href="${esc(localUrl)}" target="_blank" rel="noopener" title="Abrir directamente en PiKaraoke Local">
+                <a class="api-track-title" href="${esc(primaryUrl)}" target="_blank" rel="noopener" title="${karaokeLocalOnline ? 'Abrir directamente en PiKaraoke Local' : 'Cantar versión Karaoke en YouTube'}">
                   ${esc(m.song)}
                 </a>
                 <div class="api-track-sub">
@@ -1346,8 +1446,8 @@
             </div>
             <div class="api-track-actions">
               ${m.previewUrl ? `<button type="button" class="btn btn-glass btn-xs ${isPlaying ? 'preview-playing' : ''}" data-preview-audio="${esc(m.previewUrl)}" title="Escuchar preview de 30s">${isPlaying ? '⏹️ Parar' : '🔊 30s'}</button>` : ''}
-              <a class="btn btn-gold btn-xs" href="${esc(localUrl)}" target="_blank" rel="noopener" title="Buscar y poner en tu Karaoke Local (PiKaraoke)">🎤 Karaoke</a>
-              <a class="btn btn-youtube btn-xs" href="${esc(ytUrl)}" target="_blank" rel="noopener" title="Abrir versión Karaoke en YouTube">▶️ YT</a>
+              ${karaokeLocalOnline ? `<a class="btn btn-gold btn-xs" href="${esc(primaryUrl)}" target="_blank" rel="noopener" title="Buscar y poner en tu Karaoke Local (PiKaraoke)">🎤 PiKaraoke</a>` : ''}
+              <a class="btn btn-youtube btn-xs" href="${esc(ytUrl)}" target="_blank" rel="noopener" title="Abrir versión Karaoke en YouTube">${karaokeLocalOnline ? '▶️ YT' : '🎤 Cantar YT'}</a>
               <a class="btn btn-spotify btn-xs" href="${esc(spUrl)}" target="_blank" rel="noopener" title="Escuchar en Spotify">💚 Spotify</a>
               <button type="button" class="btn btn-magenta btn-xs" data-quick-add-song="${esc(m.song)}" data-quick-add-artist="${esc(m.artist)}" data-quick-add-artwork="${esc(m.artwork || '')}" data-quick-add-preview="${esc(m.previewUrl || '')}">+ A la Cola</button>
             </div>
@@ -1355,15 +1455,15 @@
         `;
       }).join('');
     } else {
-      const localUrl = buildLocalKaraokeUrl(q, '');
+      const primaryUrl = buildActiveKaraokeUrl(q, '');
       const ytUrl = buildYouTubeKaraokeUrl(q, '');
       const spUrl = buildSpotifySearchUrl(q, '');
       html += `
         <div class="api-track-row">
           <span style="font-size:0.84rem; color:var(--text-secondary);">Sin coincidencias exactas para "${esc(q)}", pero puedes lanzarla o añadirla directamente:</span>
           <div class="api-track-actions">
-            <a class="btn btn-gold btn-xs" href="${esc(localUrl)}" target="_blank" rel="noopener">🎤 Karaoke</a>
-            <a class="btn btn-youtube btn-xs" href="${esc(ytUrl)}" target="_blank" rel="noopener">▶️ YT</a>
+            ${karaokeLocalOnline ? `<a class="btn btn-gold btn-xs" href="${esc(primaryUrl)}" target="_blank" rel="noopener">🎤 PiKaraoke</a>` : ''}
+            <a class="btn btn-youtube btn-xs" href="${esc(ytUrl)}" target="_blank" rel="noopener">${karaokeLocalOnline ? '▶️ YT' : '🎤 Cantar YT'}</a>
             <a class="btn btn-spotify btn-xs" href="${esc(spUrl)}" target="_blank" rel="noopener">💚 Spotify</a>
             <button type="button" class="btn btn-magenta btn-xs" data-quick-add-song="${esc(q)}" data-quick-add-artist="Temazo Libre" data-quick-add-artwork="" data-quick-add-preview="">+ A la Cola</button>
           </div>
@@ -1408,7 +1508,7 @@
     }
 
     listEl.innerHTML = items.map((k) => {
-      const localUrl = buildLocalKaraokeUrl(k.song, k.artist);
+      const primaryUrl = buildActiveKaraokeUrl(k.song, k.artist);
       const ytUrl = buildYouTubeKaraokeUrl(k.song, k.artist);
       const spUrl = buildSpotifySearchUrl(k.song, k.artist);
       const isPlaying = Boolean(k.previewUrl && currentPreviewUrl === k.previewUrl);
@@ -1419,7 +1519,7 @@
             ${k.artwork ? `<img class="karaoke-item-art" src="${esc(k.artwork)}" alt="${esc(k.song)}" loading="lazy" />` : ''}
             <div style="min-width:0;">
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <a class="karaoke-song-link" href="${esc(localUrl)}" target="_blank" rel="noopener" title="Cantar esta canción en PiKaraoke Local">${esc(k.song)}</a>
+                <a class="karaoke-song-link" href="${esc(primaryUrl)}" target="_blank" rel="noopener" title="${karaokeLocalOnline ? 'Cantar esta canción en PiKaraoke Local' : 'Cantar versión Karaoke en YouTube'}">${esc(k.song)}</a>
                 <span style="color:var(--text-muted); font-size:0.84rem;">— ${esc(k.artist)}</span>
               </div>
               <div class="karaoke-meta" style="margin-top:4px;">
@@ -1431,8 +1531,8 @@
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             ${k.previewUrl ? `<button type="button" class="btn btn-glass btn-xs ${isPlaying ? 'preview-playing' : ''}" data-preview-audio="${esc(k.previewUrl)}" title="Preview 30s">${isPlaying ? '⏹️' : '🔊'}</button>` : ''}
-            <a class="btn btn-gold btn-xs" href="${esc(localUrl)}" target="_blank" rel="noopener" title="Abrir en Karaoke Local (PiKaraoke)">🎤 Karaoke</a>
-            <a class="btn btn-youtube btn-xs" href="${esc(ytUrl)}" target="_blank" rel="noopener" title="Ver Karaoke en YouTube">▶️ YT</a>
+            ${karaokeLocalOnline ? `<a class="btn btn-gold btn-xs" href="${esc(primaryUrl)}" target="_blank" rel="noopener" title="Abrir en Karaoke Local (PiKaraoke)">🎤 PiKaraoke</a>` : ''}
+            <a class="btn btn-youtube btn-xs" href="${esc(ytUrl)}" target="_blank" rel="noopener" title="Ver Karaoke en YouTube">${karaokeLocalOnline ? '▶️ YT' : '🎤 Cantar YT'}</a>
             <a class="btn btn-spotify btn-xs" href="${esc(spUrl)}" target="_blank" rel="noopener" title="Abrir en Spotify">💚</a>
             <button type="button" class="btn btn-glass btn-xs" data-toggle-sung="${esc(k.id)}">
               ${k.sung ? '✅ Cantada' : '✔️ Cantada'}
@@ -1575,7 +1675,7 @@
     ).join('');
 
     const kSinger = document.getElementById('k-singer');
-    if (kSinger) kSinger.innerHTML = guestNameOptions + `<option value="Todos a coro">🔥 Los 10 a coro</option>`;
+    if (kSinger) kSinger.innerHTML = guestNameOptions + `<option value="Todos a coro">🔥 Los 8 a coro</option>`;
 
     const winPlayer = document.getElementById('win-player');
     if (winPlayer) winPlayer.innerHTML = guestIdOptions;
@@ -2085,44 +2185,6 @@
         window.NYE_FX.confettiPop(e.clientX, e.clientY);
         return;
       }
-
-      const unlockBtn = e.target.closest('[data-open-unlock]');
-      if (unlockBtn) {
-        const husband = getGuestById('husband');
-        document.getElementById('husband-real-name').value = state.husbandUnlocked ? husband.name : '';
-        openModal('modal-unlock-husband');
-      }
-    });
-
-    // Unlock Keka's Husband form
-    document.getElementById('form-unlock-husband').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const realName = document.getElementById('husband-real-name').value.trim();
-      if (!realName) return;
-      const husband = getGuestById('husband');
-      husband.name = realName;
-      husband.alias = "Ex-Keka's Husband 🔓 (¡Identidad Revelada!)";
-      husband.emoji = '🥳';
-      husband.bio = '¡Misterio resuelto! Ya forma parte oficial del Escuadrón VIP 2026 con nombre y apellidos.';
-      state.husbandUnlocked = true;
-      saveState();
-      renderAll();
-      closeModal('modal-unlock-husband');
-      window.NYE_FX.launchFireworksShow(5);
-      showToast('🔓', `¡HISTÓRICO! Keka's Husband ahora es ${realName}!`);
-    });
-
-    document.getElementById('btn-relock-husband').addEventListener('click', () => {
-      const husband = getGuestById('husband');
-      husband.name = "Keka's Husband";
-      husband.alias = 'Personaje Bloqueado 🔒 (Nombre TBD)';
-      husband.emoji = '🕵️';
-      husband.bio = 'El invitado más misterioso de la Gala 2026. ¿Cómo se llama realmente? Haz clic en desbloquear en cuanto alguien tenga valor de preguntárselo.';
-      state.husbandUnlocked = false;
-      saveState();
-      renderAll();
-      closeModal('modal-unlock-husband');
-      showToast('🔒', 'Identidad ocultada de nuevo. ¡Que siga el misterio!');
     });
 
     // VIP Pass modal actions

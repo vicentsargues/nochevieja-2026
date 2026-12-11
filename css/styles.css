@@ -3192,3 +3192,70 @@ input[type="range"] {
     gap: 8px;
   }
 }
+
+/* =========================================================
+   USDB & ULTRASTAR .TXT IMPORTER + ALLKARAOKE SYNC
+   ========================================================= */
+.usdb-importer-card {
+  border-color: rgba(46, 230, 214, 0.28);
+  background: linear-gradient(160deg, rgba(20, 26, 46, 0.76), rgba(12, 10, 24, 0.92));
+}
+
+.usdb-sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(246, 196, 83, 0.12), rgba(255, 77, 148, 0.08));
+  border: 1px dashed rgba(246, 196, 83, 0.45);
+  margin-bottom: 14px;
+}
+
+.usdb-bookmarklet-btn {
+  cursor: grab;
+  white-space: nowrap;
+}
+
+.usdb-bookmarklet-btn:active {
+  cursor: grabbing;
+}
+
+.usdb-split-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.usdb-subpanel {
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+
+.usdb-subpanel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+}
+
+.usdb-results-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+@media (max-width: 900px) {
+  .usdb-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
