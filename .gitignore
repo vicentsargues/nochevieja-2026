@@ -9,7 +9,13 @@ party-app-state.json
 party-music-state.json
 party-photos-state.json
 party-custom-songs.json
+# Credenciales locales del agente y secretos (NUNCA subir a Git)
+AGENT_CREDENTIALS.md
+AGENT_CREDENTIALS*.md
 .env
+.env.*
+*.pem
+*.key
 
 # Entornos y temporales
 node_modules/
