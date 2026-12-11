@@ -2,6 +2,9 @@
 karaoke-local/
 singstar-local/
 karaoke-songs/
+ultrasinger-local/
+generated-singstar-txts/
+FABRICAR_SINGSTAR_GPU.bat
 
 # Fotos subidas en ejecución y estados runtime/privados
 fotos-nochevieja/
