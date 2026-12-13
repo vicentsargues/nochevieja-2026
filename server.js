@@ -2496,7 +2496,7 @@ const server = http.createServer(async (req, res) => {
     }
     try {
       const body = await readJsonBody(req);
-      const songId = String(body.songId || '').trim();
+      const songId = String(body.songId || body.usdbId || body.id || '').trim();
       const fixSpanish = body.fixSpanish !== false;
       const addedBy = String(body.addedBy || 'Bisent').trim().slice(0, 60);
 
