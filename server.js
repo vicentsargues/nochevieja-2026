@@ -17,6 +17,11 @@ const {
   searchUsdbSongs,
   fetchUsdbSongTxtAndMeta
 } = require('./lib/usdb-ultrastar');
+const {
+  fetchBestLrclib,
+  cleanTildesInTxt,
+  polishTxtWithLrclib
+} = require('./lib/ultrastar-polish');
 
 // Load local .env file if present (never overrides already-set process.env)
 try {
@@ -301,34 +306,40 @@ function isPidAlive(pid) {
   }
 }
 
+const LIVE_OR_BAD_YT_RE =
+  /\b(live|directo|en\s*directo|en\s*vivo|concierto|concert|vistalegre|wizink|estadio|bernabeu|velez|river|festival|vina\s*rock|vinarock|arenal|tour|gira|sala\s*apolo|la\s*riviera|acustico|acoustic|unplugged|cover|reaction|reacci|tutorial|guitarra|bateria|bass|karaoke|instrumental|nightcore|speed\s*up|sped\s*up|slowed|reverb|8d|mashup|bootleg|remix)\b/i;
+
 function pickBestYouTubeMatch(ytResults, desiredTitle = '', desiredArtist = '') {
   if (!Array.isArray(ytResults) || !ytResults.length) return null;
   const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   const titleWords = norm(desiredTitle).split(' ').filter((w) => w.length >= 2);
   const artistWords = norm(desiredArtist).split(' ').filter((w) => w.length >= 2);
 
-  let best = ytResults[0];
+  // Hard anti-concert filter: if studio/official candidates exist, exclude concerts/live videos completely
+  const cleanPool = ytResults.filter((v) => !LIVE_OR_BAD_YT_RE.test(norm(`${v.title} ${v.artist}`)));
+  const pool = cleanPool.length ? cleanPool : ytResults;
+
+  let best = pool[0];
   let bestScore = -999;
 
-  for (let i = 0; i < ytResults.length; i++) {
-    const v = ytResults[i];
+  for (let i = 0; i < pool.length; i++) {
+    const v = pool[i];
     const hay = norm(`${v.title} ${v.artist}`);
     let score = -i * 0.5;
     if (titleWords.length) {
       const matched = titleWords.filter((w) => hay.includes(w)).length;
-      score += (matched / titleWords.length) * 12;
+      score += (matched / titleWords.length) * 14;
       if (matched === titleWords.length) score += 6;
-      if (matched === 0) score -= 12;
+      if (matched === 0) score -= 14;
     }
     if (artistWords.length) {
       const matchedA = artistWords.filter((w) => hay.includes(w)).length;
-      score += (matchedA / artistWords.length) * 4;
+      score += (matchedA / artistWords.length) * 5;
     }
-    if (/official|oficial|audio|letra|lyric|videoclip/i.test(v.title)) score += 2;
-    if (/cover|live|directo|concierto|reaction|reacci|tutorial|guitarra|bateria|bass/i.test(v.title)) score -= 5;
-    // Penalize videos longer than 9 minutes (full albums / concerts)
+    if (/official|oficial|audio|letra|lyric|videoclip|topic|visualizer/i.test(`${v.title} ${v.artist}`)) score += 3;
+    if (LIVE_OR_BAD_YT_RE.test(hay)) score -= 30;
     const durParts = String(v.duration || '').split(':').map(Number);
-    if (durParts.length === 3 || (durParts.length === 2 && durParts[0] >= 9)) score -= 8;
+    if (durParts.length === 3 || (durParts.length === 2 && durParts[0] >= 8)) score -= 15;
 
     if (score > bestScore) {
       bestScore = score;
@@ -367,7 +378,7 @@ function patchUltraStarHeader(rawTxt, { title, artist, language, videoId }) {
   return [...header, ...filtered].join('\n');
 }
 
-function processNextAiSingStarJob() {
+async function processNextAiSingStarJob() {
   if (aiSingStarWorkerBusy) return;
   const job = aiSingStarJobs.find((j) => j.status === 'queued');
   if (!job) return;
@@ -382,12 +393,30 @@ function processNextAiSingStarJob() {
   aiSingStarWorkerBusy = true;
   job.status = 'running';
   job.startedAt = Date.now();
-  job.stage = '⏳ Descargando audio de YouTube y preparando IA...';
+  job.stage = 'Consultando letras sincronizadas en LRCLIB y preparando IA...';
 
   const jobOutDir = path.join(ULTRASINGER_WORK_DIR, job.id);
   try {
     fs.mkdirSync(jobOutDir, { recursive: true });
   } catch (_) {}
+
+  // Pre-fetch synced lyrics from LRCLIB for WhisperX forced alignment!
+  const childEnv = { ...process.env, PYTHONUNBUFFERED: '1' };
+  try {
+    const lrc = await fetchBestLrclib(job.artist, job.title, job.durationSec || 0);
+    if (lrc && lrc.syncedLyrics) {
+      const lrcPath = path.join(jobOutDir, 'lyrics.lrc');
+      fs.writeFileSync(lrcPath, lrc.syncedLyrics, 'utf-8');
+      childEnv.ULTRASINGER_LRC_PATH = lrcPath;
+      childEnv.ULTRASINGER_LRC_DURATION = String(lrc.duration || 0);
+      job.lrclibUsed = `${lrc.artistName} - ${lrc.trackName}`;
+      job.stage = `Letra sincronizada encontrada (LRCLIB) · Descargando audio...`;
+    } else {
+      job.stage = 'Descargando audio de YouTube y preparando IA...';
+    }
+  } catch (_) {
+    job.stage = 'Descargando audio de YouTube y preparando IA...';
+  }
 
   const ytUrl = `https://www.youtube.com/watch?v=${job.youtubeId}`;
   const aiMode = job.mode === 'fast' ? 'fast' : 'precise';
@@ -414,7 +443,7 @@ function processNextAiSingStarJob() {
 
   const child = spawn(ULTRASINGER_PYTHON, args, {
     cwd: path.dirname(ULTRASINGER_SCRIPT),
-    env: { ...process.env, PYTHONUNBUFFERED: '1' }
+    env: childEnv
   });
   currentAiChild = child;
   currentAiJobId = job.id;
@@ -425,11 +454,12 @@ function processNextAiSingStarJob() {
     job.lastLog = (job.lastLog + '\n' + text).slice(-1200);
     job.lastOutputAt = Date.now();
     const low = text.toLowerCase();
-    if (low.includes('download') || low.includes('yt-dlp')) job.stage = 'Descargando audio de YouTube...';
+    if (low.includes('lrclib forced alignment')) job.stage = 'Alineando letra real palabra por palabra (LRCLIB + WhisperX)...';
+    else if (low.includes('download') || low.includes('yt-dlp')) job.stage = 'Descargando audio de YouTube...';
     else if (low.includes('demucs') || low.includes('separat')) job.stage = 'Separando voz de la música (mdx_q)...';
     else if (low.includes('whisper') || low.includes('transcrib')) job.stage = 'Transcribiendo letra y tiempos...';
-    else if (low.includes('pitch') || low.includes('crepe') || low.includes('swiftf0') || low.includes('f0')) job.stage = 'Detectando notas musicales SingStar...';
-    else if (low.includes('creating') || low.includes('ultrastar') || low.includes('saving')) job.stage = 'Generando archivo SingStar (.txt)...';
+    else if (low.includes('pitch') || low.includes('crepe') || low.includes('swiftf0') || low.includes('f0')) job.stage = 'Detectando notas musicales...';
+    else if (low.includes('creating') || low.includes('ultrastar') || low.includes('saving')) job.stage = 'Generando archivo (.txt)...';
   };
 
   child.stdout.on('data', handleLogChunk);
@@ -440,18 +470,19 @@ function processNextAiSingStarJob() {
     try { child.kill('SIGKILL'); } catch (_) {}
   }, 30 * 60 * 1000);
 
-  child.on('close', (code) => {
+  child.on('close', async (code) => {
     clearTimeout(timeoutTimer);
     if (currentAiJobId === job.id) {
       currentAiChild = null;
       currentAiJobId = null;
     }
     try {
-      const txtFiles = findTxtFilesRecursive(jobOutDir);
+      const txtFiles = findTxtFilesRecursive(jobOutDir).filter((p) => !/\[karaoke\]\.txt$/i.test(p));
       if (job.cancelled) {
         job.status = 'error';
         job.stage = 'Cancelado manualmente.';
       } else if (code === 0 && txtFiles.length > 0) {
+        job.stage = 'Post-verificando letra con LRCLIB y limpiando símbolos "~"...';
         const rawTxt = fs.readFileSync(txtFiles[0], 'utf-8');
         const patched = patchUltraStarHeader(rawTxt, {
           title: job.title,
@@ -459,9 +490,13 @@ function processNextAiSingStarJob() {
           language: job.language || 'Spanish',
           videoId: job.youtubeId
         });
-        const converted = convertTxtToAllKaraokeSong(patched, {
+        const polished = await polishTxtWithLrclib(patched, {
+          artist: job.artist,
+          title: job.title
+        });
+        const converted = convertTxtToAllKaraokeSong(polished.txt, {
           overrideVideo: job.youtubeId,
-          fixSpanish: true,
+          fixSpanish: false,
           sourceUrl: ytUrl
         });
         const saved = upsertCustomUltraStarSong({
@@ -474,17 +509,27 @@ function processNextAiSingStarJob() {
           video: job.youtubeId,
           source: 'ai-ultrasinger',
           sourceUrl: ytUrl,
-          addedBy: job.addedBy || 'Bisent',
+          addedBy: job.addedBy || 'Studio',
           txt: converted.cleanTxt
         });
         job.status = 'done';
-        job.stage = 'Lista para cantar en tu SingStar';
+        job.polish = {
+          removedTildes: polished.removedTildes,
+          wordsFixed: polished.wordsFixed,
+          matchedPct: polished.matchedPct,
+          lrcSource: polished.lrcSource || job.lrclibUsed || ''
+        };
+        const details = [];
+        if (polished.removedTildes > 0) details.push(`${polished.removedTildes} "~" limpiados`);
+        if (polished.wordsFixed > 0) details.push(`${polished.wordsFixed} palabras verificadas con LRCLIB`);
+        else if (job.lrclibUsed) details.push('letra real LRCLIB');
+        job.stage = details.length ? `Lista para cantar (${details.join(' · ')})` : 'Lista para cantar';
         job.song = buildPublicCustomSongSummary(saved);
       } else {
         job.status = 'error';
         job.stage = job.timedOut
           ? 'Superó el límite de 30 minutos. Prueba con el modo Rápido.'
-          : `UltraSinger terminó con código ${code}. Prueba el modo Rápido o elige el vídeo desde YouTube Directo.`;
+          : `UltraSinger terminó con código ${code}. Prueba el modo Rápido o selecciona otro vídeo.`;
       }
     } catch (err) {
       job.status = 'error';
@@ -501,7 +546,7 @@ function processNextAiSingStarJob() {
   child.on('error', (err) => {
     clearTimeout(timeoutTimer);
     job.status = 'error';
-    job.stage = `❌ Error lanzando UltraSinger: ${err.message}`;
+    job.stage = `Error lanzando UltraSinger: ${err.message}`;
     job.finishedAt = Date.now();
     aiSingStarWorkerBusy = false;
     setImmediate(processNextAiSingStarJob);
@@ -2282,9 +2327,11 @@ const server = http.createServer(async (req, res) => {
       let title = String(body.title || '').trim();
       let artist = String(body.artist || '').trim();
       const mode = body.mode === 'fast' ? 'fast' : 'precise';
-      const language = String(body.language || 'Spanish').trim();
-      const langCode = language.toLowerCase().startsWith('en') ? 'en' : 'es';
-      const addedBy = String(body.addedBy || 'Bisent').trim().slice(0, 60);
+      const rawLang = String(body.language || 'Spanish').trim();
+      const lowLang = rawLang.toLowerCase();
+      const langCode = lowLang.startsWith('ca') || lowLang.startsWith('val') ? 'ca' : lowLang.startsWith('en') ? 'en' : 'es';
+      const language = langCode === 'en' ? 'English' : 'Spanish';
+      const addedBy = String(body.addedBy || 'Studio').trim().slice(0, 60);
 
       if (rawInput.length < 3) {
         sendJson(res, 400, { ok: false, error: 'Pega un enlace de YouTube o escribe el nombre de la canción y artista.' });
@@ -2504,7 +2551,9 @@ const server = http.createServer(async (req, res) => {
       const rawTxt = String(body.txt || '').trim();
       const youtubeUrl = String(body.youtubeUrl || '').trim();
       const fixSpanish = body.fixSpanish !== false;
-      const addedBy = String(body.addedBy || 'Bisent').trim().slice(0, 60);
+      const polishLrclib = body.polishLrclib === true;
+      const cleanTildes = body.cleanTildes !== false;
+      const addedBy = String(body.addedBy || 'Studio').trim().slice(0, 60);
 
       if (!isValidUltraStarTxt(rawTxt)) {
         sendJson(res, 400, {
@@ -2514,7 +2563,24 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const initial = convertTxtToAllKaraokeSong(rawTxt, {
+      let processedTxt = rawTxt;
+      let polishStats = null;
+      if (polishLrclib) {
+        const pRes = await polishTxtWithLrclib(rawTxt);
+        processedTxt = pRes.txt;
+        polishStats = {
+          removedTildes: pRes.removedTildes,
+          wordsFixed: pRes.wordsFixed,
+          matchedPct: pRes.matchedPct,
+          lrcSource: pRes.lrcSource
+        };
+      } else if (cleanTildes) {
+        const cRes = cleanTildesInTxt(rawTxt);
+        processedTxt = cRes.txt;
+        if (cRes.removedTildes > 0) polishStats = { removedTildes: cRes.removedTildes, wordsFixed: 0 };
+      }
+
+      const initial = convertTxtToAllKaraokeSong(processedTxt, {
         fixSpanish,
         overrideVideo: youtubeUrl
       });
@@ -2524,7 +2590,7 @@ const server = http.createServer(async (req, res) => {
         ytId = await resolveYouTubeIdViaWeb(`${initial.song.artist} ${initial.song.title} official video`);
       }
 
-      const finalConverted = convertTxtToAllKaraokeSong(rawTxt, {
+      const finalConverted = convertTxtToAllKaraokeSong(processedTxt, {
         fixSpanish,
         overrideVideo: ytId
       });
@@ -2546,6 +2612,7 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, {
         ok: true,
         song: buildPublicCustomSongSummary(saved),
+        polish: polishStats,
         totalCustom: customUltraStarSongs.length
       });
     } catch (e) {
