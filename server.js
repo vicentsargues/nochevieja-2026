@@ -230,9 +230,9 @@ function syncCustomSongToAllKaraokeDir(rec) {
           gap: Number(s.gap) || 0,
           year: String(s.year || rec.year || '2026'),
           lastUpdate: new Date().toISOString(),
-          genre: s.genre || rec.genre || 'Nochevieja 2026',
+          genre: s.genre || rec.genre || 'Sonora Studio',
           volume: 0.5,
-          author: rec.addedBy ? `Nochevieja (${rec.addedBy})` : 'Nochevieja 2026',
+          author: rec.addedBy ? `Sonora (${rec.addedBy})` : 'Sonora Studio',
           sourceUrl: rec.sourceUrl || '',
           tracks: Array.isArray(s.tracks) && s.tracks.length ? s.tracks.map(() => ({ start: 0 })) : [{ start: 0 }],
           shortId: existingIdx >= 0 && list[existingIdx].shortId ? list[existingIdx].shortId : maxShortId + 1,
@@ -2617,6 +2617,143 @@ const server = http.createServer(async (req, res) => {
       });
     } catch (e) {
       sendJson(res, 400, { ok: false, error: e.message || 'Error guardando el archivo .txt' });
+    }
+    return;
+  }
+
+  /* ---- API: Check YouTube Video Availability (oEmbed + embeddable) ---- */
+  if (pathname === '/api/singstar/youtube-check' && req.method === 'GET') {
+    const rawV = (parsedUrl.searchParams.get('v') || '').trim();
+    const videoId = extractYouTubeId(rawV) || (/^[a-zA-Z0-9_-]{11}$/.test(rawV) ? rawV : '');
+    if (!videoId) {
+      sendJson(res, 200, { ok: true, available: false, videoId: '', reason: 'ID de YouTube no válido.' });
+      return;
+    }
+    try {
+      const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`;
+      const r = await fetch(oembedUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/126.0.0.0' },
+        signal: AbortSignal.timeout(5000)
+      });
+      if (r.status === 401 || r.status === 403) {
+        sendJson(res, 200, { ok: true, available: false, videoId, reason: 'El propietario del vídeo ha bloqueado su reproducción externa.' });
+        return;
+      }
+      if (r.status === 404 || r.status === 400) {
+        sendJson(res, 200, { ok: true, available: false, videoId, reason: 'El vídeo de YouTube ha sido eliminado o es privado.' });
+        return;
+      }
+      if (!r.ok) {
+        // Transient upstream error: don't falsely mark unavailable
+        sendJson(res, 200, { ok: true, available: true, videoId, uncertain: true });
+        return;
+      }
+      const meta = await r.json();
+      sendJson(res, 200, { ok: true, available: true, videoId, title: meta.title || '', author: meta.author_name || '' });
+    } catch (_) {
+      sendJson(res, 200, { ok: true, available: true, videoId, uncertain: true });
+    }
+    return;
+  }
+
+  /* ---- API: Update YouTube video URL for ANY song (custom OR built-in catalog) ---- */
+  if (pathname === '/api/singstar/songs/update-video' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const songId = String(body.songId || body.id || '').trim();
+      const rawUrl = String(body.youtubeUrl || body.video || '').trim();
+      const videoId = extractYouTubeId(rawUrl) || (/^[a-zA-Z0-9_-]{11}$/.test(rawUrl) ? rawUrl : '');
+
+      if (!songId || /[\/\\]|\.\./.test(songId)) {
+        sendJson(res, 400, { ok: false, error: 'Identificador de canción no válido.' });
+        return;
+      }
+      if (!videoId) {
+        sendJson(res, 400, { ok: false, error: 'Enlace o ID de YouTube no válido. Pega una URL como https://www.youtube.com/watch?v=...' });
+        return;
+      }
+
+      const rewriteVideoHeader = (txtStr) => {
+        const lines = String(txtStr || '').replace(/\r\n/g, '\n').split('\n');
+        let replaced = false;
+        const out = lines.map((l) => {
+          if (l.toUpperCase().startsWith('#VIDEO:')) {
+            replaced = true;
+            return `#VIDEO:v=${videoId}`;
+          }
+          return l;
+        });
+        if (!replaced) out.unshift(`#VIDEO:v=${videoId}`);
+        return out.join('\n');
+      };
+
+      let updatedCustom = false;
+      const cIdx = customUltraStarSongs.findIndex((s) => s.id === songId);
+      if (cIdx >= 0) {
+        customUltraStarSongs[cIdx].video = videoId;
+        if (customUltraStarSongs[cIdx].txt) {
+          customUltraStarSongs[cIdx].txt = rewriteVideoHeader(customUltraStarSongs[cIdx].txt);
+        }
+        saveCustomUltraStarSongs();
+        updatedCustom = true;
+      }
+
+      let updatedDisk = false;
+      if (isAllKaraokeDirectSyncEnabled()) {
+        const txtPath = path.join(ALLKARAOKE_SONGS_DIR, `${songId}.txt`);
+        if (fs.existsSync(txtPath)) {
+          const oldTxt = fs.readFileSync(txtPath, 'utf-8');
+          fs.writeFileSync(txtPath, rewriteVideoHeader(oldTxt), 'utf-8');
+          updatedDisk = true;
+        }
+        const indexPath = path.join(ALLKARAOKE_SONGS_DIR, 'index.json');
+        if (fs.existsSync(indexPath)) {
+          const list = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
+          if (Array.isArray(list)) {
+            const idx = list.findIndex((x) => x && x.id === songId);
+            if (idx >= 0) {
+              list[idx].video = videoId;
+              list[idx].lastUpdate = new Date().toISOString();
+              fs.writeFileSync(indexPath, JSON.stringify(list), 'utf-8');
+              singstarLoadedAt = 0;
+              updatedDisk = true;
+            }
+          }
+        }
+      }
+
+      if (!updatedCustom && !updatedDisk) {
+        sendJson(res, 404, { ok: false, error: 'Canción no encontrada en el catálogo.' });
+        return;
+      }
+
+      sendJson(res, 200, { ok: true, songId, video: videoId, updatedCustom, updatedDisk });
+    } catch (e) {
+      sendJson(res, 400, { ok: false, error: e.message || 'Error actualizando el vídeo de YouTube' });
+    }
+    return;
+  }
+
+  /* ---- API: Permanently delete ANY song (custom OR built-in catalog) ---- */
+  if (pathname === '/api/singstar/songs/delete-permanent' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      const songId = String(body.songId || body.id || '').trim();
+      if (!songId || /[\/\\]|\.\./.test(songId)) {
+        sendJson(res, 400, { ok: false, error: 'Identificador de canción no válido.' });
+        return;
+      }
+
+      const cIdx = customUltraStarSongs.findIndex((s) => s.id === songId);
+      if (cIdx >= 0) {
+        customUltraStarSongs.splice(cIdx, 1);
+        saveCustomUltraStarSongs();
+      }
+      removeCustomSongFromAllKaraokeDir(songId);
+
+      sendJson(res, 200, { ok: true, songId, deleted: true, totalCustom: customUltraStarSongs.length });
+    } catch (e) {
+      sendJson(res, 400, { ok: false, error: e.message || 'Error eliminando la canción' });
     }
     return;
   }
