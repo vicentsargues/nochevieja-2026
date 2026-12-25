@@ -43,7 +43,7 @@
   function normalizeState(parsed, isLegacy) {
     if (!parsed || !Array.isArray(parsed.guests) || !Array.isArray(parsed.schedule)) return null;
     const prevVersion = parsed.version || '2.0';
-    parsed.version = '5.1';
+    parsed.version = '5.2';
     if (typeof parsed.spotifyUrl !== 'string') parsed.spotifyUrl = '';
     if (typeof parsed.karaokeServerUrl !== 'string' || !parsed.karaokeServerUrl.trim()) {
       parsed.karaokeServerUrl = 'http://localhost:5555';
@@ -85,13 +85,7 @@
           : t
       );
     }
-    if (Array.isArray(parsed.rouletteChallenges)) {
-      parsed.rouletteChallenges = parsed.rouletteChallenges.map((t) =>
-        typeof t === 'string' && /keka|husband/i.test(t)
-          ? '🥘 Tributo a Koki: imita al chef removiendo la paella 10s o bebes tú'
-          : t
-      );
-    }
+    parsed.rouletteChallenges = [];
     if (Array.isArray(parsed.schedule)) {
       parsed.schedule.forEach((p) => {
         if (p && p.host === 'Los 10 Bartenders') p.host = 'Los 8 Bartenders';
@@ -106,12 +100,13 @@
       }
     });
 
-    // Migrate old schedule hours/items to v5.1 (incl. Magic MTG & Momento Tapitas) while preserving completion status & custom plans
+    // Migrate old schedule hours/items to v5.2 (clean copy, no Ruleta del Caos, incl. Magic MTG & Momento Tapitas) while preserving completion status & custom plans
     const needsScheduleMigration =
       isLegacy ||
-      prevVersion !== '5.1' ||
+      prevVersion !== '5.2' ||
       !parsed.schedule.some((p) => p && p.id === 'plan-mtg') ||
-      !parsed.schedule.some((p) => p && p.id === 'plan-tapas');
+      !parsed.schedule.some((p) => p && p.id === 'plan-tapas') ||
+      parsed.schedule.some((p) => p && /ruleta del caos|bollera|alfombra roja/i.test(`${p.title || ''} ${p.desc || ''}`));
 
     if (needsScheduleMigration) {
       const statusMap = {};
@@ -700,11 +695,11 @@
 
     const curBadge = document.getElementById('timeline-current-badge');
     if (livePlan) {
-      curBadge.innerHTML = `<span class="badge badge-magenta">🔥 Ahora: ${esc(livePlan.time)} ${esc(livePlan.title)}</span>`;
+      curBadge.innerHTML = `<span class="badge badge-magenta">Ahora: ${esc(livePlan.time)} · ${esc(livePlan.title)}</span>`;
     } else if (doneCount === total && total > 0) {
-      curBadge.innerHTML = `<span class="badge badge-emerald">🏆 ¡Nochevieja legendaria completada!</span>`;
+      curBadge.innerHTML = `<span class="badge badge-emerald">Cronograma completado</span>`;
     } else {
-      curBadge.innerHTML = `<span class="badge badge-gold">⏳ Listos para arrancar a las 13:30</span>`;
+      curBadge.innerHTML = `<span class="badge badge-gold">Inicio a las 13:30</span>`;
     }
 
     const filtered = timelineFilter === 'all'
@@ -727,22 +722,22 @@
           <button type="button" class="paella-star-btn ${n <= state.paellaRating ? 'active' : ''}" data-paella-rate="${n}" title="Puntuar socarrat ${n}/5">🥘</button>
         `).join('');
         const verdicts = [
-          'Sin puntuar todavía — ¡prueba la paella primero!',
-          '¿Arroz con cosas? ¡Imposible!',
-          'Aceptable pero falta leña',
+          'Sin puntuar todavía',
+          'Flojilla',
+          'Aceptable, le falta punto',
           'Buena paella de domingo',
-          '¡Nivel maestro arrocero!',
-          '¡SOCARRAT ESTRELLA MICHELIN!'
+          'Nivel maestro arrocero',
+          'Socarrat de 10'
         ];
         const ratingIdx = Math.max(0, Math.min(5, Number(state.paellaRating || 0)));
         paellaWidget = `
           <div class="paella-meter">
             <div>
               <div style="font-size:0.76rem; font-weight:800; color:var(--gold-300); text-transform:uppercase; letter-spacing:0.06em;">
-                🔥 Socarrat-ómetro Oficial de Koki
+                Valoración del socarrat
               </div>
               <div style="font-size:0.82rem; color:var(--text-secondary);">
-                Veredicto actual: <strong style="color:var(--gold-100);">${verdicts[ratingIdx]}</strong>
+                Nota actual: <strong style="color:var(--gold-100);">${verdicts[ratingIdx]}</strong>
               </div>
             </div>
             <div class="paella-stars">${stars}</div>
@@ -2241,7 +2236,7 @@
         renderTimeline();
         if (state.paellaRating === 5) {
           window.NYE_FX.confettiPop();
-          showToast('🥘', '¡5/5! ¡Koki desatado y estrella Michelin!');
+          showToast('🥘', '5/5 para la paella de Koki.');
         } else {
           showToast('🥘', `Socarrat valorado con ${state.paellaRating}/5`);
         }
@@ -2952,40 +2947,7 @@
       });
     }
 
-    // Chaos Roulette spin + custom challenge add (optional if section is commented out)
-    const btnSpinWheelEl = document.getElementById('btn-spin-wheel');
-    if (btnSpinWheelEl) {
-      btnSpinWheelEl.addEventListener('click', () => {
-        const resEl = document.getElementById('roulette-result');
-        resEl.innerHTML = `<span style="color:var(--gold-300); font-weight:700;">🌀 Girando la Ruleta del Caos...</span>`;
-        window.NYE_ROULETTE.spin((winnerText) => {
-          resEl.innerHTML = `
-            <span style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.1em; color:var(--magenta-400); font-weight:800;">⚡ RETO SELECCIONADO</span>
-            <strong style="font-size:1.02rem; color:var(--text-primary);">${esc(winnerText)}</strong>
-          `;
-          window.NYE_FX.confettiPop();
-          showToast('🎡', '¡Reto de la Ruleta del Caos listo!');
-        });
-      });
-    }
-
-    const formAddRouletteEl = document.getElementById('form-add-roulette');
-    if (formAddRouletteEl) {
-      formAddRouletteEl.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const input = document.getElementById('input-new-challenge');
-        const txt = input.value.trim();
-        if (!txt) return;
-        state.rouletteChallenges.push(txt);
-        saveState();
-        if (document.getElementById('roulette-canvas')) window.NYE_ROULETTE.setItems(state.rouletteChallenges);
-        populateGuestSelects();
-        input.value = '';
-        showToast('🎡', '¡Nuevo reto añadido a la Ruleta del Caos!');
-      });
-    }
-
-    // Time Capsule submit
+    // Time Capsule submit (optional)
     const formAddCapsuleEl = document.getElementById('form-add-capsule');
     if (formAddCapsuleEl) {
       formAddCapsuleEl.addEventListener('submit', (e) => {
@@ -3029,7 +2991,6 @@
           if (parsed) {
             state = parsed;
             saveState(false, true);
-            if (document.getElementById('roulette-canvas')) window.NYE_ROULETTE.setItems(state.rouletteChallenges);
             renderAll();
             checkKaraokeServerStatus(false);
             closeModal('modal-settings');
@@ -3064,7 +3025,6 @@
       const searchEl = document.getElementById('karaoke-search-input');
       if (searchEl) searchEl.value = '';
       saveState(false, true);
-      if (document.getElementById('roulette-canvas')) window.NYE_ROULETTE.setItems(state.rouletteChallenges);
       renderAll();
       checkKaraokeServerStatus(false);
       if (window.NYE_MUSIC_SINGSTAR) window.NYE_MUSIC_SINGSTAR.onStateReset();
@@ -3083,7 +3043,6 @@
       saveState(false, true);
       try { localStorage.removeItem(USER_CACHE_KEY); } catch (_) {}
       currentUserId = null;
-      if (document.getElementById('roulette-canvas')) window.NYE_ROULETTE.setItems(state.rouletteChallenges);
       renderAll();
       checkKaraokeServerStatus(false);
       if (window.NYE_MUSIC_SINGSTAR) window.NYE_MUSIC_SINGSTAR.onStateReset();
@@ -3120,10 +3079,6 @@
   setInterval(updateCountdown, 1000);
   checkKaraokeServerStatus(false);
   connectSharedAppSync();
-  const rouletteCanvasEl = document.getElementById('roulette-canvas');
-  if (rouletteCanvasEl && window.NYE_ROULETTE) {
-    window.NYE_ROULETTE.init(rouletteCanvasEl, state.rouletteChallenges);
-  }
 
   // Entry flow: ask who you are if not cached, OR greet cached user & show pending drinks alert!
   if (!currentUserId || !state.guests.some((g) => g.id === currentUserId)) {

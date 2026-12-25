@@ -3,7 +3,7 @@
    ========================================================= */
 
 window.NYE_DEFAULT_DATA = {
-  version: '5.1',
+  version: '5.2',
   isBlankMode: false,
   spotifyUrl: '',
   karaokeServerUrl: 'http://localhost:5555',
@@ -179,10 +179,10 @@ window.NYE_DEFAULT_DATA = {
       id: 'plan-1',
       time: '13:30',
       emoji: '🥂',
-      title: 'Llegada & Copa de Bienvenida',
-      desc: 'Recepción en la alfombra roja (mientras esperamos a que Marcos consiga llegar desde el fin del mundo sin coche) y copita de bienvenida obligatoria para todos nada más cruzar la puerta.',
+      title: 'Llegada y Copa de Bienvenida',
+      desc: 'Llegada del grupo, saludos y copa de bienvenida para empezar el día.',
       category: 'comida',
-      host: 'Todos & Bisent (el puto amo)',
+      host: 'Todos',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -193,10 +193,10 @@ window.NYE_DEFAULT_DATA = {
       id: 'plan-2',
       time: '14:00',
       emoji: '🥘',
-      title: 'La Paella Legendaria de Koki (Modo Desatado)',
-      desc: 'Koki llega con noche libre concedida por la bollera, absolutamente desatado, pero antes demuestra por qué es el dios del socarrat. Aplauso obligatorio al chef.',
+      title: 'La Paella de Koki',
+      desc: 'Paella a cargo de Koki para comer juntos y puntuar el socarrat.',
       category: 'comida',
-      host: 'Coquicer (Koki)',
+      host: 'Koki',
       status: 'pending',
       isPaella: true,
       winnerId: null,
@@ -207,10 +207,10 @@ window.NYE_DEFAULT_DATA = {
       id: 'plan-3',
       time: '15:45',
       emoji: '🎲',
-      title: 'Maratón de Juegos de Mesa (Sobremesa & Puntos)',
-      desc: 'Sobremesa competitiva para bajar la paella con los juegos de mesa que elijamos ese día. ¡Ojo! El ganador (+50 pts) y el subcampeón (+25 pts) ganan puntos para mandar tragos.',
+      title: 'Juegos de Mesa',
+      desc: 'Sobremesa con los juegos de mesa que elijamos ese día. Puntos en juego para el ganador (+50 pts) y el subcampeón (+25 pts).',
       category: 'juegos',
-      host: 'Rodrigo (sin apostar cartitas) & Bisent',
+      host: 'Todos',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -222,7 +222,7 @@ window.NYE_DEFAULT_DATA = {
       time: '16:30',
       emoji: '🃏',
       title: 'Partiditas de Magic (MTG)',
-      desc: 'Partidas de Magic: The Gathering en la sobremesa. Mazos sobre la mesa, alianzas traicioneras y puntos en juego para el ganador y subcampeón.',
+      desc: 'Partidas de Magic: The Gathering en la sobremesa. Puntos en juego para el ganador y el subcampeón.',
       category: 'juegos',
       host: 'Rodrigo & Bisent',
       status: 'pending',
@@ -235,10 +235,10 @@ window.NYE_DEFAULT_DATA = {
       id: 'plan-4',
       time: '17:00',
       emoji: '🍸',
-      title: 'MasterChef Cócteles: Barra Libre de Autor & Cata',
-      desc: '¡Arranca la barra a las 17:00! Cada uno prepara su cóctel estrella y nos pasamos toda la tarde probando cóctelcillos y puntuándolos en la app. Lucía supervisa que se haga exactamente como ella mande.',
+      title: 'Concurso de Cócteles y Cata',
+      desc: 'Arranca la barra a las 17:00. Cada invitado prepara su cóctel de autor y vamos probándolos y puntuándolos durante la tarde.',
       category: 'cocteles',
-      host: 'Los 8 Bartenders',
+      host: 'Los 8 Invitados',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -248,11 +248,11 @@ window.NYE_DEFAULT_DATA = {
     {
       id: 'plan-6',
       time: '19:45',
-      emoji: '⚔️',
-      title: 'Karaoke & Duelo Musical (Estilo SingStar)',
-      desc: '¡Saca el micrófono o conecta el móvil! Duelos 1 vs 1 al estilo SingStar con puntuación de afinación en directo y karaoke libre de YouTube para dejarse la garganta y sumar puntos.',
+      emoji: '🎤',
+      title: 'Karaoke y Duelo Musical',
+      desc: 'Duelos 1 vs 1 estilo SingStar usando los móviles como micrófono y karaoke libre.',
       category: 'karaoke',
-      host: 'Esther & Josito',
+      host: 'Todos',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -263,10 +263,10 @@ window.NYE_DEFAULT_DATA = {
       id: 'plan-7',
       time: '22:15',
       emoji: '🏆',
-      title: 'Gala de Premios "Los Óscar del Cóctel 2026"',
-      desc: 'Tras toda la tarde catando y votando, entrega oficial con podio en directo: Cóctel de Oro, Premio "Foto para Instagram", Premio "Brebaje Radiactivo" y Premio "Esto Sabe a Colonia". ¡Lluvia de puntos!',
+      title: 'Gala de Premios de Cócteles',
+      desc: 'Entrega de premios y podio en directo según las votaciones de la tarde: mejor cóctel y categorías especiales.',
       category: 'cocteles',
-      host: 'Bisent (Histórico) & Lucía',
+      host: 'Bisent & Lucía',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -292,10 +292,10 @@ window.NYE_DEFAULT_DATA = {
       id: 'plan-8',
       time: '22:45',
       emoji: '🥩',
-      title: 'Cena de Chuletón & Fotos del Grupo',
-      desc: '¡Chuletón legendario para reponer fuerzas tras los cócteles y los tragos comprados con puntos, brindis y foto grupal épica antes de las campanadas!',
+      title: 'Cena de Chuletón',
+      desc: 'Cena de chuletón para reponer fuerzas antes de las campanadas y foto de grupo.',
       category: 'comida',
-      host: 'Todos (bajo órdenes de Lucía)',
+      host: 'Todos',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -306,10 +306,10 @@ window.NYE_DEFAULT_DATA = {
       id: 'plan-9',
       time: '23:55',
       emoji: '🍇',
-      title: 'LAS 12 CAMPANADAS & BRINDIS 2027',
-      desc: 'Reparto de uvas, silencio dramático en los cuartos (¡callad a Cristian 60 segundos!), 12 campanadas sin atragantarse, cava y bienvenida épica al 2027.',
+      title: 'Las 12 Campanadas y Brindis 2027',
+      desc: 'Reparto de uvas, cuartos, las 12 campanadas y brindis por el 2027.',
       category: 'climax',
-      host: 'El Escuadrón Completo',
+      host: 'Todos',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -319,11 +319,11 @@ window.NYE_DEFAULT_DATA = {
     {
       id: 'plan-10',
       time: '00:30',
-      emoji: '🔥',
-      title: 'Fiesta Post-Uvas: Duelos SingStar & Ruleta del Caos',
-      desc: 'La revancha musical sin filtros con Koki ya al 200% desatado, duelos SingStar a muerte, música party compartida y gasto masivo de puntos en tragos traicioneros.',
+      emoji: '🎵',
+      title: 'Fiesta Post-Uvas',
+      desc: 'Revancha musical con karaoke, música compartida y copas para cerrar la noche.',
       category: 'karaoke',
-      host: 'Los Supervivientes',
+      host: 'Todos',
       status: 'pending',
       isPaella: false,
       winnerId: null,
@@ -489,20 +489,7 @@ window.NYE_DEFAULT_DATA = {
     { id: 'w-1', guestId: 'vicen', runnerUpId: 'rodrigo', game: 'Código Secreto' }
   ],
 
-  rouletteChallenges: [
-    '🃏 Impuesto Rodrigo: bebe si este mes gastaste dinero en cartitas o mierdas',
-    '🥚 Viaje de Marcos: quien viva más lejos reparte 2 tragos (y acaricia la calva)',
-    '👑 Decreto de Lucía: Lucía manda ahora mismo quién bebe y quién canta',
-    '🗣️ Modo Cristian: 20s dando una chapa sin parar o bebes doble',
-    '🔥 Koki Desatado: tiene noche libre, elige víctima para chupito inmediato',
-    '🏆 Tributo a Bisent: todos aplauden al puto amo de la web y brindan',
-    '🐶 Modo Josito: suelta un "Guau" mirando a Esther o doble trago',
-    '🥘 Tributo a Koki: imita al chef removiendo la paella 10s o bebes tú',
-    '🎤 Estribillo exprés: canta 10s de Camela ahora mismo o pierdes 15 pts',
-    '🍸 Ruleta Coctelera: trago obligatorio del cóctel de tu vecino izquierdo',
-    '📱 Última Foto: enseña la última foto de tu galería o bebe doble',
-    '🥂 ¡CAOS TOTAL! Todos beben y ganan +10 puntos gratis'
-  ],
+  rouletteChallenges: [],
 
   timeCapsule: [
     {
@@ -534,7 +521,7 @@ window.NYE_DEFAULT_DATA = {
 
 /**
  * Construye el estado completamente en blanco ("todo a cero"):
- * - Mantiene a los 8 invitados, sus fichas/chistes y la estructura del planning, tienda y ruleta.
+ * - Mantiene a los 8 invitados, sus fichas/chistes y la estructura del planning y tienda de tragos.
  * - Pone TODOS los puntos y contadores a 0.
  * - Deja todos los cócteles vacíos ("Rellena aquí tu cóctel") y sin votos ni ganadores.
  * - Vacía canciones del karaoke, comentarios de la cápsula, tragos pendientes y victorias de juegos.
@@ -543,7 +530,7 @@ window.NYE_BUILD_BLANK_DATA = function (preserveSettings) {
   const base = JSON.parse(JSON.stringify(window.NYE_DEFAULT_DATA));
   const prev = preserveSettings || {};
 
-  base.version = '5.1';
+  base.version = '5.2';
   base.isBlankMode = true;
   base.spotifyUrl = typeof prev.spotifyUrl === 'string' ? prev.spotifyUrl : '';
   base.karaokeServerUrl = typeof prev.karaokeServerUrl === 'string' && prev.karaokeServerUrl.trim()

@@ -1736,6 +1736,164 @@ function savePhotosState() {
 /* ---------- Shared Real-Time App State (Points, Drinks, Cocktails, Duels, Schedule) ---------- */
 const REMOVED_GUEST_IDS = new Set(['keka', 'husband']);
 
+const DEFAULT_SCHEDULE_V52 = [
+  {
+    id: 'plan-1',
+    time: '13:30',
+    emoji: '🥂',
+    title: 'Llegada y Copa de Bienvenida',
+    desc: 'Llegada del grupo, saludos y copa de bienvenida para empezar el día.',
+    category: 'comida',
+    host: 'Todos',
+    status: 'pending',
+    isPaella: false,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-2',
+    time: '14:00',
+    emoji: '🥘',
+    title: 'La Paella de Koki',
+    desc: 'Paella a cargo de Koki para comer juntos y puntuar el socarrat.',
+    category: 'comida',
+    host: 'Koki',
+    status: 'pending',
+    isPaella: true,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-3',
+    time: '15:45',
+    emoji: '🎲',
+    title: 'Juegos de Mesa',
+    desc: 'Sobremesa con los juegos de mesa que elijamos ese día. Puntos en juego para el ganador (+50 pts) y el subcampeón (+25 pts).',
+    category: 'juegos',
+    host: 'Todos',
+    status: 'pending',
+    isPaella: false,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-mtg',
+    time: '16:30',
+    emoji: '🃏',
+    title: 'Partiditas de Magic (MTG)',
+    desc: 'Partidas de Magic: The Gathering en la sobremesa. Puntos en juego para el ganador y el subcampeón.',
+    category: 'juegos',
+    host: 'Rodrigo & Bisent',
+    status: 'pending',
+    isPaella: false,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-4',
+    time: '17:00',
+    emoji: '🍸',
+    title: 'Concurso de Cócteles y Cata',
+    desc: 'Arranca la barra a las 17:00. Cada invitado prepara su cóctel de autor y vamos probándolos y puntuándolos durante la tarde.',
+    category: 'cocteles',
+    host: 'Los 8 Invitados',
+    status: 'pending',
+    isPaella: false,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-6',
+    time: '19:45',
+    emoji: '🎤',
+    title: 'Karaoke y Duelo Musical',
+    desc: 'Duelos 1 vs 1 estilo SingStar usando los móviles como micrófono y karaoke libre.',
+    category: 'karaoke',
+    host: 'Todos',
+    status: 'pending',
+    isPaella: false,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-7',
+    time: '22:15',
+    emoji: '🏆',
+    title: 'Gala de Premios de Cócteles',
+    desc: 'Entrega de premios y podio en directo según las votaciones de la tarde: mejor cóctel y categorías especiales.',
+    category: 'cocteles',
+    host: 'Bisent & Lucía',
+    status: 'pending',
+    isPaella: false,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-tapas',
+    time: '22:30',
+    emoji: '🍽️',
+    title: 'Momento Tapitas',
+    desc: 'Antes del chuletón, cada invitado puede traer su tapa para compartir. Registra la tuya con foto si te animas o consulta las tapas del grupo.',
+    category: 'comida',
+    host: 'Los 8 Invitados',
+    status: 'pending',
+    isPaella: false,
+    isTapas: true,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-8',
+    time: '22:45',
+    emoji: '🥩',
+    title: 'Cena de Chuletón',
+    desc: 'Cena de chuletón para reponer fuerzas antes de las campanadas y foto de grupo.',
+    category: 'comida',
+    host: 'Todos',
+    status: 'pending',
+    isPaella: false,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-9',
+    time: '23:55',
+    emoji: '🍇',
+    title: 'Las 12 Campanadas y Brindis 2027',
+    desc: 'Reparto de uvas, cuartos, las 12 campanadas y brindis por el 2027.',
+    category: 'climax',
+    host: 'Todos',
+    status: 'pending',
+    isPaella: false,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  },
+  {
+    id: 'plan-10',
+    time: '00:30',
+    emoji: '🎵',
+    title: 'Fiesta Post-Uvas',
+    desc: 'Revancha musical con karaoke, música compartida y copas para cerrar la noche.',
+    category: 'karaoke',
+    host: 'Todos',
+    status: 'pending',
+    isPaella: false,
+    winnerId: null,
+    runnerUpId: null,
+    pointsAwarded: false
+  }
+];
+
 function sanitizeSharedAppState(st) {
   if (!st || !Array.isArray(st.guests)) return st;
   let changed = false;
@@ -1765,57 +1923,27 @@ function sanitizeSharedAppState(st) {
   }
 
   if (Array.isArray(st.schedule)) {
-    st.schedule.forEach((p) => {
-      if (p && p.host === 'Los 10 Bartenders') {
-        p.host = 'Los 8 Bartenders';
-        changed = true;
-      }
-      if (p && p.id === 'plan-tapas' && !p.isTapas) {
-        p.isTapas = true;
-        changed = true;
-      }
-    });
+    const needsScheduleUpgrade =
+      st.version !== '5.2' ||
+      !st.schedule.some((p) => p && p.id === 'plan-mtg') ||
+      !st.schedule.some((p) => p && p.id === 'plan-tapas') ||
+      st.schedule.some((p) => p && /ruleta del caos|bollera|alfombra roja/i.test(`${p.title || ''} ${p.desc || ''}`));
 
-    if (!st.schedule.some((p) => p && p.id === 'plan-mtg')) {
-      const mtgPlan = {
-        id: 'plan-mtg',
-        time: '16:30',
-        emoji: '🃏',
-        title: 'Partiditas de Magic (MTG)',
-        desc: 'Partidas de Magic: The Gathering en la sobremesa. Mazos sobre la mesa, alianzas traicioneras y puntos en juego para el ganador y subcampeón.',
-        category: 'juegos',
-        host: 'Rodrigo & Bisent',
-        status: 'pending',
-        isPaella: false,
-        winnerId: null,
-        runnerUpId: null,
-        pointsAwarded: false
-      };
-      const idxAfterGames = st.schedule.findIndex((p) => p && p.id === 'plan-3');
-      if (idxAfterGames >= 0) st.schedule.splice(idxAfterGames + 1, 0, mtgPlan);
-      else st.schedule.push(mtgPlan);
-      changed = true;
-    }
-
-    if (!st.schedule.some((p) => p && p.id === 'plan-tapas')) {
-      const tapasPlan = {
-        id: 'plan-tapas',
-        time: '22:30',
-        emoji: '🍽️',
-        title: 'Momento Tapitas',
-        desc: 'Antes del chuletón, cada invitado puede traer su tapa para compartir. Registra la tuya con foto si te animas o consulta las tapas del grupo.',
-        category: 'comida',
-        host: 'Los 8 Invitados',
-        status: 'pending',
-        isPaella: false,
-        isTapas: true,
-        winnerId: null,
-        runnerUpId: null,
-        pointsAwarded: false
-      };
-      const idxBeforeDinner = st.schedule.findIndex((p) => p && p.id === 'plan-8');
-      if (idxBeforeDinner >= 0) st.schedule.splice(idxBeforeDinner, 0, tapasPlan);
-      else st.schedule.push(tapasPlan);
+    if (needsScheduleUpgrade) {
+      const statusMap = {};
+      st.schedule.forEach((p) => { if (p && p.id) statusMap[p.id] = p; });
+      const customPlans = st.schedule.filter((p) => p && p.custom);
+      st.schedule = DEFAULT_SCHEDULE_V52.map((defPlan) => {
+        const prev = statusMap[defPlan.id];
+        if (!prev) return { ...defPlan };
+        return {
+          ...defPlan,
+          status: prev.status || 'pending',
+          winnerId: prev.winnerId || null,
+          runnerUpId: prev.runnerUpId || null,
+          pointsAwarded: Boolean(prev.pointsAwarded)
+        };
+      }).concat(customPlans);
       changed = true;
     }
   }
@@ -1831,8 +1959,13 @@ function sanitizeSharedAppState(st) {
     }
   }
 
-  if (st.version !== '5.1') {
-    st.version = '5.1';
+  if (Array.isArray(st.rouletteChallenges) && st.rouletteChallenges.length > 0) {
+    st.rouletteChallenges = [];
+    changed = true;
+  }
+
+  if (st.version !== '5.2') {
+    st.version = '5.2';
     changed = true;
   }
 
@@ -1863,14 +1996,9 @@ function sanitizeSharedAppState(st) {
     });
   }
 
-  if (Array.isArray(st.rouletteChallenges)) {
-    st.rouletteChallenges = st.rouletteChallenges.map((t) => {
-      if (typeof t === 'string' && /keka|husband/i.test(t)) {
-        changed = true;
-        return '🥘 Tributo a Koki: imita al chef removiendo la paella 10s o bebes tú';
-      }
-      return t;
-    });
+  if (Array.isArray(st.rouletteChallenges) && st.rouletteChallenges.length) {
+    st.rouletteChallenges = [];
+    changed = true;
   }
 
   if ('husbandUnlocked' in st) {

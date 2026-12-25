@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NOCHEVIEJA 2026 → 2027 • Operación Paella, Cócteles &amp; Caos</title>
-  <meta name="description" content="Invitación oficial VIP y centro de operaciones para nuestra Nochevieja 2026: Paella de Koki, puntos, tragos traicioneros, juegos de mesa, concurso de cócteles, karaoke y 12 campanadas." />
+  <title>NOCHEVIEJA 2026 → 2027 • Planning, Cócteles &amp; Karaoke</title>
+  <meta name="description" content="Centro de organización para nuestra Nochevieja 2026: paella, juegos de mesa, Magic, cócteles, karaoke, tapitas, cena de chuletón y 12 campanadas." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Playfair+Display:ital,wght@0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
@@ -209,27 +209,27 @@
           </div>
           <div class="section-header">
             <div>
-              <span class="section-kicker">Hoja de Ruta Oficial • Reparto de Puntos</span>
-              <h2 class="section-title">🗓️ El Cronograma de Nochevieja</h2>
+              <span class="section-kicker">Planning del día • Reparto de Puntos</span>
+              <h2 class="section-title">Cronograma de Nochevieja</h2>
               <p class="section-desc">
-                Al completar cada actividad puedes elegir al <strong>🥇 Ganador (+50 pts)</strong> y al <strong>🥈 Subcampeón (+25 pts)</strong> para repartir puntos y luego gastarlos enviando tragos a tus amigos.
+                Al completar cada actividad puedes elegir al <strong>Ganador (+50 pts)</strong> y al <strong>Subcampeón (+25 pts)</strong> para repartir puntos y usarlos en tragos.
               </p>
             </div>
-            <button class="btn btn-gold btn-sm" id="btn-add-plan">+ Añadir Plan al Planning</button>
+            <button class="btn btn-gold btn-sm" id="btn-add-plan">+ Añadir Plan</button>
           </div>
 
           <div class="progress-banner">
             <div class="progress-track-wrap">
               <div class="progress-meta">
-                <span>Progreso de la Operación Nochevieja</span>
-                <strong id="timeline-progress-text">0 de 10 fases completadas</strong>
+                <span>Progreso del día</span>
+                <strong id="timeline-progress-text">0 de 11 fases completadas</strong>
               </div>
               <div class="progress-bar">
                 <div class="progress-fill" id="timeline-progress-fill" style="width: 0%;"></div>
               </div>
             </div>
             <div id="timeline-current-badge">
-              <span class="badge badge-gold">⏳ Preparando motores</span>
+              <span class="badge badge-gold">Listos para empezar</span>
             </div>
           </div>
 
@@ -1038,68 +1038,6 @@
         </div>
       </section>
 
-      <!-- =====================================================
-           SECTION 5: RULETA DEL CAOS & CÁPSULA DEL TIEMPO 2027 (COMENTADO TEMPORALMENTE)
-           =====================================================
-      <section id="extras" class="section">
-        <div class="container">
-          <div class="section-header">
-            <div>
-              <span class="section-kicker">Salseo Extra de Nochevieja</span>
-              <h2 class="section-title">🎡 Ruleta del Caos &amp; 🔮 Cápsula del Tiempo 2027</h2>
-              <p class="section-desc">
-                Ruleta recargada con retos y chistes internos del grupo (¡y puedes añadir más sobre la marcha!) más la cápsula de predicciones para 2027.
-              </p>
-            </div>
-          </div>
-
-          <div class="extras-grid">
-            [ROULETTE]
-            <div class="panel-card">
-              <div class="panel-title">
-                <span>🎡 La Ruleta del Caos (Edición Sin Piedad)</span>
-                <span class="badge badge-magenta" id="roulette-count-badge">12 retos</span>
-              </div>
-              <div class="roulette-wrap">
-                <div class="wheel-stage">
-                  <div class="wheel-pointer"></div>
-                  <canvas id="roulette-canvas" width="420" height="420"></canvas>
-                </div>
-                <button class="btn btn-magenta" id="btn-spin-wheel">🎰 ¡GIRAR LA RULETA!</button>
-                <div class="roulette-result" id="roulette-result">
-                  <span style="font-size:0.84rem; color:var(--text-muted);">Pulsa el botón para que el destino elija un reto brutal de Nochevieja...</span>
-                </div>
-                <form id="form-add-roulette" style="display:flex; gap:8px; width:100%;">
-                  <input class="input" id="input-new-challenge" type="text" placeholder="Añadir reto loco propio a la ruleta..." required />
-                  <button class="btn btn-glass btn-sm" type="submit">+ Añadir</button>
-                </form>
-              </div>
-            </div>
-
-            [TIME CAPSULE 2027]
-            <div class="panel-card">
-              <div class="panel-title">
-                <span>🔮 Cápsula del Tiempo 2027</span>
-                <span class="badge badge-violet" id="capsule-count-badge">0 notas</span>
-              </div>
-              <div class="capsule-list" id="capsule-list"></div>
-
-              <form id="form-add-capsule" class="form-grid">
-                <div class="field">
-                  <label for="cap-author">¿Quién escribe?</label>
-                  <select class="select" id="cap-author"></select>
-                </div>
-                <div class="field">
-                  <label for="cap-text">Predicción, promesa o confesión para 2027</label>
-                  <textarea class="textarea" id="cap-text" placeholder="Ej: En 2027 Marcos se compra coche y Rodrigo deja las cartitas..." required></textarea>
-                </div>
-                <button class="btn btn-gold btn-sm" type="submit">✨ Guardar en la Cápsula 2027</button>
-              </form>
-            </div>
-          </div>
-        </div>
-      </section>
-      -->
     </main>
 
     <footer class="site-footer">
@@ -1452,7 +1390,7 @@
         Esto dejará la fiesta lista para empezar desde <strong>cero</strong> (sin datos de prueba):
       </p>
       <ul class="reset-checklist">
-        <li>✅ <span>Se mantienen los <strong>8 usuarios</strong>, el cronograma, la tienda de tragos y la ruleta.</span></li>
+        <li>✅ <span>Se mantienen los <strong>8 usuarios</strong>, el cronograma y la tienda de tragos.</span></li>
         <li>🧹 <span>Todos los <strong>puntos y contadores</strong> pasan a <b>0</b>.</span></li>
         <li>🍸 <span>Todos los <strong>cócteles</strong> quedan en <i>"Rellena aquí tu cóctel"</i> con <b>0 votos</b> y sin ganadores.</span></li>
         <li>🍽️ <span>Se vacía la carta de <strong>tapas registradas</strong>.</span></li>
@@ -1619,7 +1557,6 @@
 
   <script src="js/data.js"></script>
   <script src="js/effects.js"></script>
-  <script src="js/roulette.js"></script>
   <script src="js/app.js"></script>
   <script src="js/music-singstar.js"></script>
   <script src="js/photos.js"></script>
