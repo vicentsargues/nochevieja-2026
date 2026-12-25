@@ -43,7 +43,7 @@
   function normalizeState(parsed, isLegacy) {
     if (!parsed || !Array.isArray(parsed.guests) || !Array.isArray(parsed.schedule)) return null;
     const prevVersion = parsed.version || '2.0';
-    parsed.version = '5.0';
+    parsed.version = '5.1';
     if (typeof parsed.spotifyUrl !== 'string') parsed.spotifyUrl = '';
     if (typeof parsed.karaokeServerUrl !== 'string' || !parsed.karaokeServerUrl.trim()) {
       parsed.karaokeServerUrl = 'http://localhost:5555';
@@ -52,6 +52,8 @@
       parsed.singstarServerUrl = 'http://localhost:3000';
     }
     if (!Array.isArray(parsed.duelHistory)) parsed.duelHistory = [];
+    if (!Array.isArray(parsed.tapas)) parsed.tapas = [];
+    parsed.tapas = parsed.tapas.filter((t) => t && t.guestId && !REMOVED_GUEST_IDS.has(t.guestId));
     if (typeof parsed.isBlankMode !== 'boolean') parsed.isBlankMode = false;
 
     // Remove Keka & Keka's Husband from any cached/imported state
@@ -104,11 +106,17 @@
       }
     });
 
-    // Migrate old schedule hours/items to v5.0 (incl. Cena de Chuletón) while preserving completion status & custom plans
-    if (isLegacy || prevVersion !== '5.0') {
+    // Migrate old schedule hours/items to v5.1 (incl. Magic MTG & Momento Tapitas) while preserving completion status & custom plans
+    const needsScheduleMigration =
+      isLegacy ||
+      prevVersion !== '5.1' ||
+      !parsed.schedule.some((p) => p && p.id === 'plan-mtg') ||
+      !parsed.schedule.some((p) => p && p.id === 'plan-tapas');
+
+    if (needsScheduleMigration) {
       const statusMap = {};
-      parsed.schedule.forEach((p) => { statusMap[p.id] = p; });
-      const customPlans = parsed.schedule.filter((p) => p.custom);
+      parsed.schedule.forEach((p) => { if (p && p.id) statusMap[p.id] = p; });
+      const customPlans = parsed.schedule.filter((p) => p && p.custom);
       parsed.schedule = clone(window.NYE_DEFAULT_DATA.schedule).map((defPlan) => {
         const prev = statusMap[defPlan.id];
         if (!prev) return defPlan;
@@ -374,6 +382,48 @@
 
   function getCocktailByGuest(guestId) {
     return state.cocktails.find((c) => c.guestId === guestId);
+  }
+
+  function getTapaByGuest(guestId) {
+    if (!Array.isArray(state.tapas)) state.tapas = [];
+    return state.tapas.find((t) => t && t.guestId === guestId) || null;
+  }
+
+  function compressTapaImage(file, maxDim = 1200, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+      reader.onload = () => {
+        const rawDataUrl = reader.result;
+        const img = new Image();
+        img.onerror = () => resolve(rawDataUrl);
+        img.onload = () => {
+          try {
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (!w || !h) {
+              resolve(rawDataUrl);
+              return;
+            }
+            if (w > maxDim || h > maxDim) {
+              const scale = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * scale);
+              h = Math.round(h * scale);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          } catch (_) {
+            resolve(rawDataUrl);
+          }
+        };
+        img.src = rawDataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function getPendingDrinksFor(guestId) {
@@ -700,6 +750,31 @@
         `;
       }
 
+      let tapasWidget = '';
+      if (plan.isTapas || plan.id === 'plan-tapas') {
+        const tapasList = Array.isArray(state.tapas) ? state.tapas : [];
+        const myTapa = currentUserId ? getTapaByGuest(currentUserId) : null;
+        const countText = tapasList.length === 0
+          ? 'Aún no hay tapas registradas'
+          : `${tapasList.length} ${tapasList.length === 1 ? 'tapa registrada' : 'tapas registradas'}`;
+        tapasWidget = `
+          <div class="tapas-timeline-bar">
+            <div class="tapas-timeline-meta">
+              <span class="tapas-timeline-count">${esc(countText)}</span>
+              ${myTapa ? `<span class="tapas-timeline-mine">Tu tapa: <strong>${esc(myTapa.name)}</strong></span>` : ''}
+            </div>
+            <div class="tapas-timeline-btns">
+              <button type="button" class="btn btn-gold btn-xs" data-open-register-tapa="true">
+                ${myTapa ? 'Editar tu tapa' : 'Registrar tu tapa'}
+              </button>
+              <button type="button" class="btn btn-glass btn-xs" data-open-view-tapas="true">
+                Ver tapas${tapasList.length > 0 ? ` (${tapasList.length})` : ''}
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
       let winnersHtml = '';
       if (plan.winnerId) {
         const w = getGuestById(plan.winnerId);
@@ -732,6 +807,7 @@
           <h3 class="timeline-title">${esc(plan.title)}</h3>
           <p class="timeline-desc">${esc(plan.desc)}</p>
           ${paellaWidget}
+          ${tapasWidget}
           ${winnersHtml}
           <div class="timeline-footer">
             <div class="timeline-host">Responsable: <strong>${esc(plan.host)}</strong></div>
@@ -1781,6 +1857,7 @@
     renderHeroStats();
     renderHomeBadges();
     renderTimeline();
+    renderTapasModal();
     renderSquad();
     renderDrinksSection();
     renderCocktails();
@@ -1788,6 +1865,126 @@
     renderBoardGames();
     renderTimeCapsule();
     populateGuestSelects();
+  }
+
+  let pendingTapaPhotoFile = null;
+  let pendingTapaPhotoPreviewUrl = '';
+  let tapaPhotoRemoved = false;
+
+  function setTapaPhotoPreview(src) {
+    const wrap = document.getElementById('tapa-photo-preview-wrap');
+    const img = document.getElementById('tapa-photo-preview');
+    const pickText = document.getElementById('tapa-photo-pick-text');
+    if (!wrap || !img) return;
+    if (src) {
+      img.src = src;
+      wrap.style.display = 'flex';
+      if (pickText) pickText.textContent = 'Cambiar foto';
+    } else {
+      img.src = '';
+      wrap.style.display = 'none';
+      if (pickText) pickText.textContent = 'Seleccionar o hacer foto';
+    }
+  }
+
+  function openRegisterTapaModal() {
+    const user = getActiveUser();
+    if (!user) {
+      showToast('i', 'Primero elige qué invitado eres para registrar tu tapa.');
+      openModal('modal-user-picker');
+      return;
+    }
+    const existing = getTapaByGuest(user.id);
+    pendingTapaPhotoFile = null;
+    pendingTapaPhotoPreviewUrl = existing && existing.photoUrl ? existing.photoUrl : '';
+    tapaPhotoRemoved = false;
+
+    const titleEl = document.getElementById('register-tapa-modal-title');
+    const subEl = document.getElementById('register-tapa-modal-sub');
+    const nameEl = document.getElementById('tapa-name');
+    const descEl = document.getElementById('tapa-desc');
+    const fileEl = document.getElementById('tapa-photo-input');
+    const delBtn = document.getElementById('btn-delete-my-tapa');
+
+    if (titleEl) titleEl.textContent = existing ? 'Editar tu tapa' : 'Registrar tu tapa';
+    if (subEl) subEl.textContent = `Participante: ${user.name} · Opcional, puedes editarla o quitarla cuando quieras.`;
+    if (nameEl) nameEl.value = existing ? existing.name : '';
+    if (descEl) descEl.value = existing ? (existing.description || '') : '';
+    if (fileEl) fileEl.value = '';
+    if (delBtn) delBtn.style.display = existing ? 'inline-flex' : 'none';
+    setTapaPhotoPreview(pendingTapaPhotoPreviewUrl);
+
+    openModal('modal-register-tapa');
+  }
+
+  function renderTapasModal() {
+    const grid = document.getElementById('tapas-cards-grid');
+    if (!grid) return;
+    const countEl = document.getElementById('tapas-modal-count');
+    const hintEl = document.getElementById('tapas-modal-user-hint');
+    const regBtn = document.getElementById('btn-tapas-modal-register');
+
+    const tapas = Array.isArray(state.tapas) ? [...state.tapas] : [];
+    tapas.sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+
+    const user = getActiveUser();
+    const myTapa = user ? getTapaByGuest(user.id) : null;
+
+    if (countEl) {
+      countEl.textContent = tapas.length === 1
+        ? `1 tapa registrada de ${state.guests.length} invitados`
+        : `${tapas.length} tapas registradas de ${state.guests.length} invitados`;
+    }
+    if (hintEl) {
+      hintEl.textContent = myTapa
+        ? `Tu tapa registrada: ${myTapa.name}`
+        : 'Cada invitado puede registrar una tapa opcional para compartir antes de la cena.';
+    }
+    if (regBtn) {
+      regBtn.textContent = myTapa ? 'Editar tu tapa' : 'Registrar tu tapa';
+    }
+
+    if (!tapas.length) {
+      grid.innerHTML = `
+        <div class="tapas-empty-state">
+          <div class="tapas-empty-title">Todavía no hay tapas registradas</div>
+          <p class="tapas-empty-sub">Nadie ha apuntado aún su tapa para antes de la cena. Puedes ser el primero o esperar a decidirlo.</p>
+          <button type="button" class="btn btn-gold btn-xs" data-open-register-tapa="true">Registrar tu tapa</button>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = tapas.map((t) => {
+      const guest = getGuestById(t.guestId);
+      const isMine = Boolean(currentUserId && t.guestId === currentUserId);
+      const initial = (t.name || 'T').trim().charAt(0).toUpperCase();
+      return `
+        <article class="tapa-card ${isMine ? 'is-mine' : ''}">
+          ${t.photoUrl
+            ? `<button type="button" class="tapa-card-media has-photo" data-zoom-tapa-photo="${esc(t.guestId)}" title="Ver foto en grande">
+                <img src="${esc(t.photoUrl)}" alt="${esc(t.name)}" loading="lazy" />
+              </button>`
+            : `<div class="tapa-card-media no-photo">
+                <span class="tapa-card-monogram">${esc(initial)}</span>
+                <span class="tapa-card-nophoto-label">Sin foto</span>
+              </div>`}
+          <div class="tapa-card-body">
+            <div class="tapa-card-author-row">
+              <span class="tapa-card-author">${esc(guest ? guest.name : 'Invitado')}</span>
+              ${isMine ? '<span class="tapa-mine-tag">Tu tapa</span>' : ''}
+            </div>
+            <h4 class="tapa-card-title">${esc(t.name)}</h4>
+            ${t.description ? `<p class="tapa-card-desc">${esc(t.description)}</p>` : ''}
+            ${isMine ? `
+              <div class="tapa-card-footer">
+                <button type="button" class="btn btn-glass btn-xs" data-open-register-tapa="true">Editar</button>
+              </div>
+            ` : ''}
+          </div>
+        </article>
+      `;
+    }).join('');
   }
 
   function openEditOwnCocktailModal(cocktail) {
@@ -1986,6 +2183,19 @@
 
     // Timeline delegated clicks
     document.getElementById('timeline-list').addEventListener('click', (e) => {
+      const openRegTapaBtn = e.target.closest('[data-open-register-tapa]');
+      if (openRegTapaBtn) {
+        openRegisterTapaModal();
+        return;
+      }
+
+      const openViewTapasBtn = e.target.closest('[data-open-view-tapas]');
+      if (openViewTapasBtn) {
+        renderTapasModal();
+        openModal('modal-view-tapas');
+        return;
+      }
+
       const completeBtn = e.target.closest('[data-open-complete]');
       if (completeBtn) {
         const plan = state.schedule.find((p) => p.id === completeBtn.dataset.openComplete);
@@ -2084,6 +2294,144 @@
       closeModal('modal-complete-activity');
       window.NYE_FX.launchFireworksShow(4);
       showToast('🏆', `¡${winner.name} gana +50 pts${runnerUp ? ` y ${runnerUp.name} +25 pts` : ''}!`);
+    });
+
+    // Tapas modal & form events
+    document.getElementById('btn-tapas-modal-register')?.addEventListener('click', () => {
+      closeModal('modal-view-tapas');
+      openRegisterTapaModal();
+    });
+
+    document.getElementById('tapas-cards-grid')?.addEventListener('click', (e) => {
+      const editBtn = e.target.closest('[data-open-register-tapa]');
+      if (editBtn) {
+        closeModal('modal-view-tapas');
+        openRegisterTapaModal();
+        return;
+      }
+
+      const zoomBtn = e.target.closest('[data-zoom-tapa-photo]');
+      if (zoomBtn) {
+        const tapa = getTapaByGuest(zoomBtn.dataset.zoomTapaPhoto);
+        if (!tapa || !tapa.photoUrl) return;
+        const guest = getGuestById(tapa.guestId);
+        const imgEl = document.getElementById('tapa-zoom-img');
+        const titleEl = document.getElementById('tapa-zoom-title');
+        const authorEl = document.getElementById('tapa-zoom-author');
+        if (imgEl) imgEl.src = tapa.photoUrl;
+        if (titleEl) titleEl.textContent = tapa.name;
+        if (authorEl) authorEl.textContent = guest ? `Por ${guest.name}` : '';
+        openModal('modal-tapa-photo-zoom');
+      }
+    });
+
+    document.getElementById('tapa-photo-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (!/^image\//i.test(file.type || '')) {
+        showToast('!', 'Selecciona un archivo de imagen válido.');
+        e.target.value = '';
+        return;
+      }
+      pendingTapaPhotoFile = file;
+      tapaPhotoRemoved = false;
+      try {
+        const preview = await compressTapaImage(file, 900, 0.8);
+        pendingTapaPhotoPreviewUrl = preview;
+        setTapaPhotoPreview(preview);
+      } catch (_) {
+        showToast('!', 'No se pudo cargar la vista previa de la foto.');
+      }
+    });
+
+    document.getElementById('btn-remove-tapa-photo')?.addEventListener('click', () => {
+      pendingTapaPhotoFile = null;
+      pendingTapaPhotoPreviewUrl = '';
+      tapaPhotoRemoved = true;
+      const fileEl = document.getElementById('tapa-photo-input');
+      if (fileEl) fileEl.value = '';
+      setTapaPhotoPreview('');
+    });
+
+    document.getElementById('btn-delete-my-tapa')?.addEventListener('click', () => {
+      const user = getActiveUser();
+      if (!user) return;
+      if (!Array.isArray(state.tapas)) state.tapas = [];
+      state.tapas = state.tapas.filter((t) => t.guestId !== user.id);
+      saveState();
+      renderTimeline();
+      renderTapasModal();
+      closeModal('modal-register-tapa');
+      showToast('✓', 'Tu tapa se ha quitado de la carta.');
+    });
+
+    document.getElementById('form-register-tapa')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const user = getActiveUser();
+      if (!user) {
+        showToast('i', 'Primero elige qué invitado eres.');
+        openModal('modal-user-picker');
+        return;
+      }
+      const name = (document.getElementById('tapa-name')?.value || '').trim();
+      const description = (document.getElementById('tapa-desc')?.value || '').trim();
+      if (!name) return;
+
+      const submitBtn = document.getElementById('btn-submit-tapa');
+      const prevBtnText = submitBtn ? submitBtn.textContent : 'Guardar tapa';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = pendingTapaPhotoFile ? 'Subiendo foto...' : 'Guardando...';
+      }
+
+      try {
+        const existing = getTapaByGuest(user.id);
+        let photoUrl = tapaPhotoRemoved ? '' : (existing && existing.photoUrl ? existing.photoUrl : '');
+
+        if (pendingTapaPhotoFile) {
+          const compressed = await compressTapaImage(pendingTapaPhotoFile, 1200, 0.82);
+          if (IS_HTTP_SERVER) {
+            const resp = await fetch('/api/tapas/photo', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ dataUrl: compressed, guestId: user.id })
+            });
+            const data = await resp.json();
+            if (!resp.ok || !data.ok || !data.url) {
+              throw new Error(data.error || 'No se pudo subir la foto');
+            }
+            photoUrl = data.url;
+          } else {
+            photoUrl = await compressTapaImage(pendingTapaPhotoFile, 640, 0.72);
+          }
+        }
+
+        if (!Array.isArray(state.tapas)) state.tapas = [];
+        const record = {
+          id: 'tapa-' + user.id,
+          guestId: user.id,
+          name,
+          description,
+          photoUrl,
+          updatedAt: Date.now()
+        };
+        const idx = state.tapas.findIndex((t) => t.guestId === user.id);
+        if (idx >= 0) state.tapas[idx] = record;
+        else state.tapas.push(record);
+
+        saveState();
+        renderTimeline();
+        renderTapasModal();
+        closeModal('modal-register-tapa');
+        showToast('✓', `Tapa "${name}" guardada en la carta.`);
+      } catch (err) {
+        showToast('!', err && err.message ? err.message : 'Error al guardar la tapa.');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = prevBtnText;
+        }
+      }
     });
 
     // Add plan form

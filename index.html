@@ -1455,6 +1455,7 @@
         <li>✅ <span>Se mantienen los <strong>8 usuarios</strong>, el cronograma, la tienda de tragos y la ruleta.</span></li>
         <li>🧹 <span>Todos los <strong>puntos y contadores</strong> pasan a <b>0</b>.</span></li>
         <li>🍸 <span>Todos los <strong>cócteles</strong> quedan en <i>"Rellena aquí tu cóctel"</i> con <b>0 votos</b> y sin ganadores.</span></li>
+        <li>🍽️ <span>Se vacía la carta de <strong>tapas registradas</strong>.</span></li>
         <li>🎤 <span>Se vacían la <strong>cola de canciones</strong>, los <strong>comentarios</strong>, los <strong>tragos pendientes</strong> y las <strong>victorias de juegos</strong>.</span></li>
       </ul>
       <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:18px; flex-wrap:wrap;">
@@ -1533,6 +1534,83 @@
         <a class="btn btn-cyan btn-xs" id="btn-lightbox-download" href="#" download>⬇️ Descargar</a>
         <a class="btn btn-gold btn-xs" id="btn-lightbox-drive" href="#" target="_blank" rel="noopener" style="display:none;">☁️ Ver en Drive</a>
         <button type="button" class="btn btn-glass btn-xs" id="btn-lightbox-delete">🗑️ Borrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 11. REGISTER / EDIT TAPA MODAL -->
+  <div class="modal-backdrop" id="modal-register-tapa">
+    <div class="modal-box" role="dialog" aria-modal="true" style="max-width:520px;">
+      <div class="modal-head">
+        <div>
+          <h3 class="modal-title" id="register-tapa-modal-title">Registrar tu tapa</h3>
+          <p class="tapa-modal-sub" id="register-tapa-modal-sub">Opcional: añade la tapa que vas a traer para el Momento Tapitas.</p>
+        </div>
+        <button class="modal-close" data-close-modal="modal-register-tapa">&times;</button>
+      </div>
+      <form id="form-register-tapa" class="form-grid">
+        <div class="field">
+          <label for="tapa-name">Nombre de la tapa</label>
+          <input class="input" id="tapa-name" type="text" maxlength="80" placeholder="Ej: Mini brioche de carrillera, tortilla trufada..." required />
+        </div>
+        <div class="field">
+          <label for="tapa-desc">Descripción o ingredientes (opcional)</label>
+          <textarea class="textarea" id="tapa-desc" maxlength="260" rows="3" placeholder="Cuenta brevemente qué lleva o cómo se sirve..."></textarea>
+        </div>
+        <div class="field">
+          <label for="tapa-photo-input">Foto de la tapa (opcional)</label>
+          <div class="tapa-photo-uploader">
+            <label class="tapa-photo-pick" for="tapa-photo-input" id="tapa-photo-pick-label">
+              <input type="file" id="tapa-photo-input" accept="image/*" style="display:none;" />
+              <span id="tapa-photo-pick-text">Seleccionar o hacer foto</span>
+            </label>
+            <div class="tapa-photo-preview-wrap" id="tapa-photo-preview-wrap" style="display:none;">
+              <img id="tapa-photo-preview" src="" alt="Vista previa de la tapa" />
+              <button type="button" class="btn btn-glass btn-xs tapa-photo-remove-btn" id="btn-remove-tapa-photo">Quitar foto</button>
+            </div>
+          </div>
+        </div>
+        <div class="tapa-form-actions">
+          <button type="button" class="btn btn-glass btn-xs tapa-delete-btn" id="btn-delete-my-tapa" style="display:none;">Quitar mi tapa</button>
+          <div style="display:flex; gap:8px; margin-left:auto;">
+            <button type="button" class="btn btn-glass btn-sm" data-close-modal="modal-register-tapa">Cancelar</button>
+            <button type="submit" class="btn btn-gold btn-sm" id="btn-submit-tapa">Guardar tapa</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 12. VIEW TAPAS GALLERY MODAL -->
+  <div class="modal-backdrop" id="modal-view-tapas">
+    <div class="modal-box modal-box-wide" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <div>
+          <h3 class="modal-title">Carta de Tapas</h3>
+          <p class="tapa-modal-sub" id="tapas-modal-count">0 tapas registradas</p>
+        </div>
+        <button class="modal-close" data-close-modal="modal-view-tapas">&times;</button>
+      </div>
+      <div class="tapas-modal-toolbar">
+        <span class="tapas-modal-hint" id="tapas-modal-user-hint">Cada invitado puede registrar una tapa opcional para compartir antes de la cena.</span>
+        <button type="button" class="btn btn-gold btn-xs" id="btn-tapas-modal-register">Registrar tu tapa</button>
+      </div>
+      <div class="tapas-grid" id="tapas-cards-grid"></div>
+    </div>
+  </div>
+
+  <!-- 13. TAPA PHOTO ZOOM MODAL -->
+  <div class="modal-backdrop" id="modal-tapa-photo-zoom">
+    <div class="modal-box photo-lightbox-box" role="dialog" aria-modal="true" style="max-width:680px;">
+      <div class="modal-head" style="margin-bottom:12px;">
+        <div>
+          <h3 class="modal-title" id="tapa-zoom-title" style="font-size:1.05rem;">Foto de la tapa</h3>
+          <div class="tapa-modal-sub" id="tapa-zoom-author"></div>
+        </div>
+        <button class="modal-close" data-close-modal="modal-tapa-photo-zoom">&times;</button>
+      </div>
+      <div class="tapa-zoom-stage">
+        <img id="tapa-zoom-img" src="" alt="Foto de la tapa" />
       </div>
     </div>
   </div>

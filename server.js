@@ -54,6 +54,7 @@ const PHOTOS_STATE_FILE = path.join(ROOT_DIR, 'party-photos-state.json');
 const CUSTOM_SONGS_FILE = path.join(ROOT_DIR, 'party-custom-songs.json');
 const STATIC_ULTRASTAR_DIR = path.join(ROOT_DIR, 'data', 'ultrastar');
 const PHOTOS_DIR = path.join(ROOT_DIR, 'fotos-nochevieja');
+const TAPAS_PHOTOS_DIR = path.join(PHOTOS_DIR, 'tapas');
 const YTDLP_EXE = path.join(ROOT_DIR, 'karaoke-local', '.venv', 'Scripts', 'yt-dlp.exe');
 const DEFAULT_DRIVE_FOLDER_URL = process.env.DRIVE_FOLDER_URL || 'https://drive.google.com/drive/folders/1Ai3rBVMgl2M7oKG50gfbzPRKqSjr9RIb';
 const DEFAULT_DRIVE_WEBHOOK_URL = process.env.DRIVE_WEBHOOK_URL || '';
@@ -70,6 +71,9 @@ const USDB_PASSWORD = (process.env.USDB_PASSWORD || '').trim();
 
 if (!fs.existsSync(PHOTOS_DIR)) {
   fs.mkdirSync(PHOTOS_DIR, { recursive: true });
+}
+if (!fs.existsSync(TAPAS_PHOTOS_DIR)) {
+  fs.mkdirSync(TAPAS_PHOTOS_DIR, { recursive: true });
 }
 
 const MIME_TYPES = {
@@ -1766,7 +1770,70 @@ function sanitizeSharedAppState(st) {
         p.host = 'Los 8 Bartenders';
         changed = true;
       }
+      if (p && p.id === 'plan-tapas' && !p.isTapas) {
+        p.isTapas = true;
+        changed = true;
+      }
     });
+
+    if (!st.schedule.some((p) => p && p.id === 'plan-mtg')) {
+      const mtgPlan = {
+        id: 'plan-mtg',
+        time: '16:30',
+        emoji: '🃏',
+        title: 'Partiditas de Magic (MTG)',
+        desc: 'Partidas de Magic: The Gathering en la sobremesa. Mazos sobre la mesa, alianzas traicioneras y puntos en juego para el ganador y subcampeón.',
+        category: 'juegos',
+        host: 'Rodrigo & Bisent',
+        status: 'pending',
+        isPaella: false,
+        winnerId: null,
+        runnerUpId: null,
+        pointsAwarded: false
+      };
+      const idxAfterGames = st.schedule.findIndex((p) => p && p.id === 'plan-3');
+      if (idxAfterGames >= 0) st.schedule.splice(idxAfterGames + 1, 0, mtgPlan);
+      else st.schedule.push(mtgPlan);
+      changed = true;
+    }
+
+    if (!st.schedule.some((p) => p && p.id === 'plan-tapas')) {
+      const tapasPlan = {
+        id: 'plan-tapas',
+        time: '22:30',
+        emoji: '🍽️',
+        title: 'Momento Tapitas',
+        desc: 'Antes del chuletón, cada invitado puede traer su tapa para compartir. Registra la tuya con foto si te animas o consulta las tapas del grupo.',
+        category: 'comida',
+        host: 'Los 8 Invitados',
+        status: 'pending',
+        isPaella: false,
+        isTapas: true,
+        winnerId: null,
+        runnerUpId: null,
+        pointsAwarded: false
+      };
+      const idxBeforeDinner = st.schedule.findIndex((p) => p && p.id === 'plan-8');
+      if (idxBeforeDinner >= 0) st.schedule.splice(idxBeforeDinner, 0, tapasPlan);
+      else st.schedule.push(tapasPlan);
+      changed = true;
+    }
+  }
+
+  if (!Array.isArray(st.tapas)) {
+    st.tapas = [];
+    changed = true;
+  } else {
+    const nextTapas = st.tapas.filter((t) => t && t.guestId && !REMOVED_GUEST_IDS.has(t.guestId));
+    if (nextTapas.length !== st.tapas.length) {
+      st.tapas = nextTapas;
+      changed = true;
+    }
+  }
+
+  if (st.version !== '5.1') {
+    st.version = '5.1';
+    changed = true;
   }
 
   if (Array.isArray(st.karaoke)) {
@@ -3206,6 +3273,40 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  /* ---- API: Upload Tapa Photo ---- */
+  if (pathname === '/api/tapas/photo' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req, 15e6);
+      const dataUrl = String(body.dataUrl || '');
+      const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (!match) {
+        sendJson(res, 400, { error: 'Formato de imagen no válido' });
+        return;
+      }
+      const mimeType = match[1].toLowerCase();
+      const extMap = {
+        'image/jpeg': '.jpg',
+        'image/jpg': '.jpg',
+        'image/png': '.png',
+        'image/webp': '.webp'
+      };
+      const ext = extMap[mimeType] || '.jpg';
+      const guestSlug = sanitizeSlug(String(body.guestId || 'invitado').slice(0, 32));
+      const rand = Math.random().toString(36).slice(2, 6);
+      const filename = `tapa_${guestSlug}_${Date.now()}_${rand}${ext}`;
+      const buf = Buffer.from(match[2], 'base64');
+      fs.writeFileSync(path.join(TAPAS_PHOTOS_DIR, filename), buf);
+      sendJson(res, 200, {
+        ok: true,
+        url: `/fotos-nochevieja/tapas/${encodeURIComponent(filename)}`,
+        sizeKb: Math.round(buf.length / 1024)
+      });
+    } catch (e) {
+      sendJson(res, 400, { error: e.message });
+    }
+    return;
+  }
+
   /* ---- API: Shared App State (Points, Drinks, Cocktails, Schedule, Duels) ---- */
   if (pathname === '/api/app/state' && req.method === 'GET') {
     sendJson(res, 200, {
@@ -3291,6 +3392,24 @@ const server = http.createServer(async (req, res) => {
         (sharedAppState.duelHistory || []).forEach((d) => duelMap.set(d.id, d));
         (nextState.duelHistory || []).forEach((d) => duelMap.set(d.id, d));
         merged.duelHistory = Array.from(duelMap.values());
+
+        // Merge tapas by guestId (preserve newer updates from other clients)
+        const tapaMap = new Map();
+        (nextState.tapas || []).forEach((t) => {
+          if (t && t.guestId) tapaMap.set(t.guestId, t);
+        });
+        (sharedAppState.tapas || []).forEach((prevT) => {
+          if (!prevT || !prevT.guestId) return;
+          const nextT = tapaMap.get(prevT.guestId);
+          if (!nextT) {
+            if (Number(prevT.updatedAt || 0) > baseRevision) {
+              tapaMap.set(prevT.guestId, prevT);
+            }
+          } else if (Number(prevT.updatedAt || 0) > Number(nextT.updatedAt || 0)) {
+            tapaMap.set(prevT.guestId, prevT);
+          }
+        });
+        merged.tapas = Array.from(tapaMap.values());
 
         sharedAppState = merged;
       } else {

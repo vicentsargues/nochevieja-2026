@@ -3,7 +3,7 @@
    ========================================================= */
 
 window.NYE_DEFAULT_DATA = {
-  version: '5.0',
+  version: '5.1',
   isBlankMode: false,
   spotifyUrl: '',
   karaokeServerUrl: 'http://localhost:5555',
@@ -218,6 +218,20 @@ window.NYE_DEFAULT_DATA = {
       pointsAwarded: false
     },
     {
+      id: 'plan-mtg',
+      time: '16:30',
+      emoji: '🃏',
+      title: 'Partiditas de Magic (MTG)',
+      desc: 'Partidas de Magic: The Gathering en la sobremesa. Mazos sobre la mesa, alianzas traicioneras y puntos en juego para el ganador y subcampeón.',
+      category: 'juegos',
+      host: 'Rodrigo & Bisent',
+      status: 'pending',
+      isPaella: false,
+      winnerId: null,
+      runnerUpId: null,
+      pointsAwarded: false
+    },
+    {
       id: 'plan-4',
       time: '17:00',
       emoji: '🍸',
@@ -255,6 +269,21 @@ window.NYE_DEFAULT_DATA = {
       host: 'Bisent (Histórico) & Lucía',
       status: 'pending',
       isPaella: false,
+      winnerId: null,
+      runnerUpId: null,
+      pointsAwarded: false
+    },
+    {
+      id: 'plan-tapas',
+      time: '22:30',
+      emoji: '🍽️',
+      title: 'Momento Tapitas',
+      desc: 'Antes del chuletón, cada invitado puede traer su tapa para compartir. Registra la tuya con foto si te animas o consulta las tapas del grupo.',
+      category: 'comida',
+      host: 'Los 8 Invitados',
+      status: 'pending',
+      isPaella: false,
+      isTapas: true,
       winnerId: null,
       runnerUpId: null,
       pointsAwarded: false
@@ -381,6 +410,7 @@ window.NYE_DEFAULT_DATA = {
   ],
 
   duelHistory: [],
+  tapas: [],
 
   karaokeCatalog: [
     { song: 'La Raja de tu Falda', artist: 'Estopa', genre: 'Clásico Español' },
@@ -513,7 +543,7 @@ window.NYE_BUILD_BLANK_DATA = function (preserveSettings) {
   const base = JSON.parse(JSON.stringify(window.NYE_DEFAULT_DATA));
   const prev = preserveSettings || {};
 
-  base.version = '5.0';
+  base.version = '5.1';
   base.isBlankMode = true;
   base.spotifyUrl = typeof prev.spotifyUrl === 'string' ? prev.spotifyUrl : '';
   base.karaokeServerUrl = typeof prev.karaokeServerUrl === 'string' && prev.karaokeServerUrl.trim()
@@ -528,6 +558,7 @@ window.NYE_BUILD_BLANK_DATA = function (preserveSettings) {
   base.vicenOvations = 0;
   base.cristianChapas = 0;
   base.duelHistory = [];
+  base.tapas = [];
 
   base.guests = base.guests.map((g) => ({
     ...g,
