@@ -43,7 +43,7 @@
   function normalizeState(parsed, isLegacy) {
     if (!parsed || !Array.isArray(parsed.guests) || !Array.isArray(parsed.schedule)) return null;
     const prevVersion = parsed.version || '2.0';
-    parsed.version = '5.2';
+    parsed.version = '5.3';
     if (typeof parsed.spotifyUrl !== 'string') parsed.spotifyUrl = '';
     if (typeof parsed.karaokeServerUrl !== 'string' || !parsed.karaokeServerUrl.trim()) {
       parsed.karaokeServerUrl = 'http://localhost:5555';
@@ -100,13 +100,13 @@
       }
     });
 
-    // Migrate old schedule hours/items to v5.2 (clean copy, no Ruleta del Caos, incl. Magic MTG & Momento Tapitas) while preserving completion status & custom plans
+    // Migrate old schedule hours/items to v5.3 (no socarrat meter, clean copy with subtle group winks) while preserving completion status & custom plans
     const needsScheduleMigration =
       isLegacy ||
-      prevVersion !== '5.2' ||
+      prevVersion !== '5.3' ||
       !parsed.schedule.some((p) => p && p.id === 'plan-mtg') ||
       !parsed.schedule.some((p) => p && p.id === 'plan-tapas') ||
-      parsed.schedule.some((p) => p && /ruleta del caos|bollera|alfombra roja/i.test(`${p.title || ''} ${p.desc || ''}`));
+      parsed.schedule.some((p) => p && /ruleta del caos|bollera|alfombra roja|puntuar el socarrat/i.test(`${p.title || ''} ${p.desc || ''}`));
 
     if (needsScheduleMigration) {
       const statusMap = {};
@@ -716,35 +716,6 @@
       const statusBtnClass = plan.status === 'live' ? 'live' : plan.status === 'done' ? 'done' : '';
       const cardClass = plan.status === 'live' ? 'status-live' : plan.status === 'done' ? 'status-done' : '';
 
-      let paellaWidget = '';
-      if (plan.isPaella) {
-        const stars = [1, 2, 3, 4, 5].map((n) => `
-          <button type="button" class="paella-star-btn ${n <= state.paellaRating ? 'active' : ''}" data-paella-rate="${n}" title="Puntuar socarrat ${n}/5">🥘</button>
-        `).join('');
-        const verdicts = [
-          'Sin puntuar todavía',
-          'Flojilla',
-          'Aceptable, le falta punto',
-          'Buena paella de domingo',
-          'Nivel maestro arrocero',
-          'Socarrat de 10'
-        ];
-        const ratingIdx = Math.max(0, Math.min(5, Number(state.paellaRating || 0)));
-        paellaWidget = `
-          <div class="paella-meter">
-            <div>
-              <div style="font-size:0.76rem; font-weight:800; color:var(--gold-300); text-transform:uppercase; letter-spacing:0.06em;">
-                Valoración del socarrat
-              </div>
-              <div style="font-size:0.82rem; color:var(--text-secondary);">
-                Nota actual: <strong style="color:var(--gold-100);">${verdicts[ratingIdx]}</strong>
-              </div>
-            </div>
-            <div class="paella-stars">${stars}</div>
-          </div>
-        `;
-      }
-
       let tapasWidget = '';
       if (plan.isTapas || plan.id === 'plan-tapas') {
         const tapasList = Array.isArray(state.tapas) ? state.tapas : [];
@@ -801,7 +772,6 @@
           </div>
           <h3 class="timeline-title">${esc(plan.title)}</h3>
           <p class="timeline-desc">${esc(plan.desc)}</p>
-          ${paellaWidget}
           ${tapasWidget}
           ${winnersHtml}
           <div class="timeline-footer">
@@ -2225,20 +2195,6 @@
           } else if (next === 'live') {
             showToast('🔥', `¡En curso ahora: ${plan.title}!`);
           }
-        }
-        return;
-      }
-
-      const rateBtn = e.target.closest('[data-paella-rate]');
-      if (rateBtn) {
-        state.paellaRating = Number(rateBtn.dataset.paellaRate);
-        saveState();
-        renderTimeline();
-        if (state.paellaRating === 5) {
-          window.NYE_FX.confettiPop();
-          showToast('🥘', '5/5 para la paella de Koki.');
-        } else {
-          showToast('🥘', `Socarrat valorado con ${state.paellaRating}/5`);
         }
         return;
       }

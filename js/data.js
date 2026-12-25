@@ -3,7 +3,7 @@
    ========================================================= */
 
 window.NYE_DEFAULT_DATA = {
-  version: '5.2',
+  version: '5.3',
   isBlankMode: false,
   spotifyUrl: '',
   karaokeServerUrl: 'http://localhost:5555',
@@ -180,7 +180,7 @@ window.NYE_DEFAULT_DATA = {
       time: '13:30',
       emoji: '🥂',
       title: 'Llegada y Copa de Bienvenida',
-      desc: 'Llegada del grupo, saludos y copa de bienvenida para empezar el día.',
+      desc: 'Llegada del grupo (si Marcos consigue cuadrar los transbordos a tiempo) y copa de bienvenida para empezar el día.',
       category: 'comida',
       host: 'Todos',
       status: 'pending',
@@ -194,11 +194,11 @@ window.NYE_DEFAULT_DATA = {
       time: '14:00',
       emoji: '🥘',
       title: 'La Paella de Koki',
-      desc: 'Paella a cargo de Koki para comer juntos y puntuar el socarrat.',
+      desc: 'Paella a cargo de Koki, que hoy viene con noche libre y ganas de liarla.',
       category: 'comida',
       host: 'Koki',
       status: 'pending',
-      isPaella: true,
+      isPaella: false,
       winnerId: null,
       runnerUpId: null,
       pointsAwarded: false
@@ -222,7 +222,7 @@ window.NYE_DEFAULT_DATA = {
       time: '16:30',
       emoji: '🃏',
       title: 'Partiditas de Magic (MTG)',
-      desc: 'Partidas de Magic: The Gathering en la sobremesa. Puntos en juego para el ganador y el subcampeón.',
+      desc: 'Partidas de Magic: The Gathering en la sobremesa. Prohibido que Rodrigo apueste sobres de cartitas. Puntos en juego para el ganador y el subcampeón.',
       category: 'juegos',
       host: 'Rodrigo & Bisent',
       status: 'pending',
@@ -236,7 +236,7 @@ window.NYE_DEFAULT_DATA = {
       time: '17:00',
       emoji: '🍸',
       title: 'Concurso de Cócteles y Cata',
-      desc: 'Arranca la barra a las 17:00. Cada invitado prepara su cóctel de autor y vamos probándolos y puntuándolos durante la tarde.',
+      desc: 'Arranca la barra a las 17:00. Cada invitado prepara su cóctel de autor y los vamos probando y puntuando durante la tarde, siempre bajo el visto bueno de Lucía.',
       category: 'cocteles',
       host: 'Los 8 Invitados',
       status: 'pending',
@@ -250,7 +250,7 @@ window.NYE_DEFAULT_DATA = {
       time: '19:45',
       emoji: '🎤',
       title: 'Karaoke y Duelo Musical',
-      desc: 'Duelos 1 vs 1 estilo SingStar usando los móviles como micrófono y karaoke libre.',
+      desc: 'Duelos 1 vs 1 estilo SingStar usando los móviles como micrófono y karaoke libre. Si Josito se porta bien, se lleva chuche.',
       category: 'karaoke',
       host: 'Todos',
       status: 'pending',
@@ -307,7 +307,7 @@ window.NYE_DEFAULT_DATA = {
       time: '23:55',
       emoji: '🍇',
       title: 'Las 12 Campanadas y Brindis 2027',
-      desc: 'Reparto de uvas, cuartos, las 12 campanadas y brindis por el 2027.',
+      desc: 'Reparto de uvas, silencio en los cuartos (aguanta un minuto sin chapa, Cristian), las 12 campanadas y brindis por el 2027.',
       category: 'climax',
       host: 'Todos',
       status: 'pending',
@@ -321,7 +321,7 @@ window.NYE_DEFAULT_DATA = {
       time: '00:30',
       emoji: '🎵',
       title: 'Fiesta Post-Uvas',
-      desc: 'Revancha musical con karaoke, música compartida y copas para cerrar la noche.',
+      desc: 'Revancha musical con karaoke, música compartida y copas hasta que aguante el cuerpo.',
       category: 'karaoke',
       host: 'Todos',
       status: 'pending',
@@ -530,7 +530,7 @@ window.NYE_BUILD_BLANK_DATA = function (preserveSettings) {
   const base = JSON.parse(JSON.stringify(window.NYE_DEFAULT_DATA));
   const prev = preserveSettings || {};
 
-  base.version = '5.2';
+  base.version = '5.3';
   base.isBlankMode = true;
   base.spotifyUrl = typeof prev.spotifyUrl === 'string' ? prev.spotifyUrl : '';
   base.karaokeServerUrl = typeof prev.karaokeServerUrl === 'string' && prev.karaokeServerUrl.trim()
